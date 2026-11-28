@@ -3,7 +3,8 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import { normalisePercents, virtualNow, signupBonus } from '#lib/domain.js';
 import { syncDonations } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
-import { CHECKOUT_ORIGIN, paymentConfig, startCheckout } from '#lib/server/payments.js';
+import { CHECKOUT_ORIGIN, startCheckout } from '#lib/server/payments.js';
+import { paymentsFor } from '#lib/server/pitch.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -16,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		categories,
 		ngos,
-		payments: paymentConfig(),
+		payments: paymentsFor(locals.user?.id),
 		paymentError: url.searchParams.has('payment')
 	};
 };
@@ -29,7 +30,7 @@ export const actions = {
 		const ngoIds = data.getAll('ngo').map(String);
 		const weights = data.getAll('weight').map(Number);
 		const amount = Math.round(Number(data.get('amount')));
-		const payments = paymentConfig();
+		const payments = paymentsFor(user.id);
 		const pay = payments.enabled && data.get('intent') !== 'skip';
 		if (!pay && !payments.skippable) return fail(400, { error: 'Payment cannot be skipped.' });
 

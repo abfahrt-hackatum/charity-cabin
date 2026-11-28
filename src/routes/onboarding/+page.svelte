@@ -36,6 +36,12 @@
 	let custom = $state('');
 	let busy = $state(false);
 
+	// every step is a new screen: start it at the top, not where the last one was scrolled to
+	$effect(() => {
+		void step;
+		window.scrollTo({ top: 0 });
+	});
+
 	const ngoById = $derived(new Map(data.ngos.map((n) => [n.id, n])));
 	const categoryById = $derived(new Map(data.categories.map((c) => [c.id, c])));
 	const chosen = $derived(matches.filter((id) => kept.includes(id)));
