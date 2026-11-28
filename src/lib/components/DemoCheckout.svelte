@@ -1,11 +1,11 @@
 <!--
-	Demo checkout: what the donor sees on Stripe Checkout (styled like Stripe's default look),
-	condensed into one sheet with Stripe's test card already filled in, so a live pitch shows the
-	payment step in one tap instead of typing card data. It charges nothing; `onconfirm`
-	continues like a paid checkout.
+	Demo checkout: what the donor would see on Stripe Checkout, condensed into one sheet with
+	Stripe's test card already filled in, so a live pitch shows the payment step in one tap
+	instead of typing card data. It charges nothing; `onconfirm` continues like a paid checkout.
 -->
 <script lang="ts">
 	import { prefersReducedMotion } from 'svelte/motion';
+	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
 
 	let {
@@ -23,8 +23,17 @@
 
 	let stage = $state<'ready' | 'processing' | 'paid'>('ready');
 	const price = $derived(
-		new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(amount)
+		new Intl.NumberFormat('en-IE', {
+			style: 'currency',
+			currency: 'EUR',
+			maximumFractionDigits: 0
+		}).format(amount)
 	);
+	const FIELDS = [
+		{ label: 'Card number', value: '4242 4242 4242 4242', wide: true },
+		{ label: 'Expiry', value: '12 / 34' },
+		{ label: 'CVC', value: '123' }
+	];
 
 	function pay() {
 		if (stage !== 'ready') return;
@@ -42,107 +51,84 @@
 
 <button
 	type="button"
-	class="backdrop fixed inset-0 z-20 bg-black/30"
+	class="backdrop fixed inset-0 z-20 bg-cocoa/30"
 	aria-label="Close checkout"
 	disabled={stage !== 'ready'}
 	onclick={oncancel}
 ></button>
 <section
-	class="stripe sheet-in fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] rounded-t-2xl bg-white px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+	class="sheet-in fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] rounded-t-[28px] bg-card px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-12px_rgb(154_74_46/0.25)]"
 	aria-label="Checkout"
 >
-	<div class="flex items-center justify-between">
-		<p class="text-sm font-medium text-[#30313D]">Charity Cabin</p>
-		<span class="rounded bg-[#FFDE92] px-1.5 py-0.5 text-[11px] font-semibold text-[#A05A00]">
-			TEST MODE
+	<div class="flex items-center justify-between gap-3">
+		<p class="flex items-center gap-2 text-sm font-bold text-mocha">
+			<Icon name="lock" size={16} /> Secure checkout
+		</p>
+		<span class="rounded-full bg-[#FFDE92] px-2.5 py-0.5 text-xs font-bold text-[#8A5A00]">
+			Test mode
 		</span>
 	</div>
 
-	<p class="mt-4 text-sm text-[#6D6E78]">Subscribe to Monthly gift</p>
-	<p class="flex items-baseline gap-1.5">
-		<span class="text-[32px] font-semibold tracking-tight text-[#30313D] tabular-nums">
+	<div class="mt-3 flex items-end justify-between gap-3">
+		<div>
+			<h2 class="text-2xl">Monthly gift</h2>
+			<p class="text-sm text-mocha">
+				Split across {organisations}
+				{organisations === 1 ? 'organisation' : 'organisations'}
+			</p>
+		</div>
+		<p class="font-heading text-2xl font-semibold tabular-nums">
 			{price}
-		</span>
-		<span class="text-sm leading-tight text-[#6D6E78]">per<br />month</span>
-	</p>
-	<p class="text-sm text-[#6D6E78]">
-		Shared between {organisations}
-		{organisations === 1 ? 'organisation' : 'organisations'}
-	</p>
+			<span class="text-base text-mocha">a month</span>
+		</p>
+	</div>
 
 	<!-- the card form, filled with Stripe's test card (the presenter never types) -->
-	<p class="mt-5 mb-1.5 text-sm font-medium text-[#30313D]">Card information</p>
-	<div class="card rounded-md text-base text-[#30313D] tabular-nums">
-		<div class="field flex items-center justify-between px-3 py-2.5" style:--i={0}>
-			4242 4242 4242 4242
-			<span class="rounded-sm bg-[#1A1F71] px-1 text-[10px] font-bold text-white italic">VISA</span>
-		</div>
-		<div class="grid grid-cols-2 border-t border-[#E6E6E6]">
-			<div class="field px-3 py-2.5" style:--i={1}>12 / 34</div>
-			<div class="field border-l border-[#E6E6E6] px-3 py-2.5" style:--i={2}>123</div>
-		</div>
+	<div class="mt-4 grid grid-cols-2 gap-2">
+		{#each FIELDS as field, i (field.label)}
+			<div
+				class={['field rounded-xl border-2 border-line px-3 py-2', field.wide && 'col-span-2']}
+				style:--i={i}
+			>
+				<p class="text-[11px] font-bold tracking-wide text-mocha uppercase">{field.label}</p>
+				<p class="flex items-center justify-between font-mono text-base tabular-nums">
+					{field.value}
+					{#if field.wide}
+						<span class="rounded bg-[#1A1F71] px-1.5 text-[11px] font-bold text-white italic">
+							VISA
+						</span>
+					{/if}
+				</p>
+			</div>
+		{/each}
 	</div>
-	<p class="mt-2 text-xs text-[#6D6E78]">Filled in with Stripe's test card.</p>
+	<p class="mt-2 text-xs text-mocha">
+		Filled in with Stripe's test card. Real donors pay on Stripe Checkout.
+	</p>
 
-	<button type="button" class="pay mt-5" onclick={pay} disabled={stage !== 'ready'}>
-		<span aria-live="polite" class="flex items-center justify-center gap-2">
+	<div class="mt-5 flex flex-col items-center gap-2">
+		<Button block onclick={pay} disabled={stage !== 'ready'} aria-live="polite">
 			{#if stage === 'ready'}
-				Subscribe
+				Subscribe for {price} a month
 			{:else if stage === 'processing'}
-				<span class="spinner" aria-hidden="true"></span>
-				<span class="sr-only">Processing</span>
+				<span class="spinner" aria-hidden="true"></span> Processing…
 			{:else}
 				<span class="pop grid place-items-center"><Icon name="check" size={22} stroke={3} /></span>
-				<span class="sr-only">Payment successful</span>
+				Payment successful
 			{/if}
-		</span>
-	</button>
-	{#if stage === 'ready'}
-		<button type="button" class="mt-2 w-full py-2 text-sm text-[#6D6E78]" onclick={oncancel}>
-			Cancel
-		</button>
-	{/if}
-	<p class="mt-2 text-center text-xs text-[#A3A3A8]">
-		Powered by <span class="font-bold tracking-tight">stripe</span>
-	</p>
+		</Button>
+		{#if stage === 'ready'}
+			<Button variant="ghost" size="sm" onclick={oncancel}>Not now</Button>
+		{/if}
+		<p class="text-xs text-mocha">
+			Billed monthly. Cancel anytime. Powered by <span class="font-bold text-[#635BFF]">
+				stripe
+			</span>
+		</p>
+	</div>
 </section>
 
 <style>
-	/* Stripe's default checkout look: system font, light borders, blue button */
-	.stripe {
-		font-family:
-			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Ubuntu, sans-serif;
-		box-shadow: 0 -8px 30px -12px rgb(0 0 0 / 0.25);
-	}
-	.card {
-		border: 1px solid #e6e6e6;
-		box-shadow:
-			0 1px 1px rgb(0 0 0 / 0.03),
-			0 3px 6px rgb(0 0 0 / 0.02);
-		overflow: hidden;
-	}
-	.pay {
-		display: block;
-		width: 100%;
-		height: 48px;
-		border-radius: 6px;
-		background: #0570de;
-		color: white;
-		font-size: 16px;
-		font-weight: 600;
-		box-shadow:
-			0 1px 1px rgb(0 0 0 / 0.08),
-			0 2px 4px rgb(5 112 222 / 0.25);
-		transition:
-			background-color 200ms ease,
-			transform 80ms ease;
-	}
-	.pay:active {
-		transform: scale(0.99);
-	}
-	.pay:disabled {
-		cursor: default;
-	}
 	.sheet-in {
 		animation: sheet-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 	}
@@ -155,9 +141,9 @@
 		animation-delay: calc(250ms + var(--i) * 120ms);
 	}
 	.spinner {
-		width: 20px;
-		height: 20px;
-		border: 2.5px solid rgb(255 255 255 / 0.35);
+		width: 18px;
+		height: 18px;
+		border: 3px solid rgb(255 255 255 / 0.4);
 		border-top-color: white;
 		border-radius: 50%;
 		animation: spin 0.7s linear infinite;
@@ -177,13 +163,13 @@
 	}
 	@keyframes autofill {
 		0% {
-			background-color: white;
+			background-color: var(--color-card);
 		}
 		30% {
 			background-color: #e8f0fe;
 		}
 		100% {
-			background-color: white;
+			background-color: var(--color-card);
 		}
 	}
 	@keyframes spin {
@@ -205,9 +191,6 @@
 		}
 		.spinner {
 			animation-duration: 1.5s;
-		}
-		.pay:active {
-			transform: none;
 		}
 	}
 </style>
