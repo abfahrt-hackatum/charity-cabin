@@ -4,13 +4,22 @@
 	import {
 		BED_LAUNCH,
 		FLOOR_HOME,
+		FLOOR_Z,
 		MOCHI_EYES,
+		WANDER_AREA,
 		bedSpot,
+		bottomRows,
+		clearOf,
 		floorBox,
 		floorZIndex,
 		footOf,
 		hops,
+		inside,
+		nearestFree,
+		onMochi,
 		randomFloorPoint,
+		walkable,
+		type Outline,
 		type Point
 	} from '#lib/cabin/mochi.js';
 	import { tick, untrack } from 'svelte';
@@ -18,7 +27,8 @@
 
 	/**
 	 * Mochi, the plush: wanders across the floor in small squishy hops and, when there is a bed,
-	 * now and then leaps onto it and back down. Sits still with prefers-reduced-motion.
+	 * now and then leaps onto it and back down. Tapped (`tapAt`), it bounces up and down for joy.
+	 * Sits still with prefers-reduced-motion (a tap then only makes it smile).
 	 */
 	let {
 		layers,
@@ -40,12 +50,51 @@
 	let busy = $state(false);
 	/** Eyes closed for a moment (see the blink loop). */
 	let blinking = $state(false);
+	/** Happy ^ ^ eyes while it bounces for joy after a tap. */
+	let happy = $state(false);
+
+	// --- keeping a realistic distance to the furniture ---
+	/** Lowest visible pixel per column of each standing item's art (by url), once loaded. */
+	let bottoms = $state<Record<string, Pick<Outline, 'nw' | 'nh' | 'bottom'>>>({});
+	const loading: Record<string, true> = {};
+	$effect(() => {
+		for (const l of layers) {
+			if (l.z < FLOOR_Z || bottoms[l.url] || loading[l.url]) continue;
+			loading[l.url] = true;
+			const img = new Image();
+			img.src = l.url;
+			img
+				.decode()
+				.then(() => {
+					const c = document.createElement('canvas');
+					c.width = img.naturalWidth;
+					c.height = img.naturalHeight;
+					const ctx = c.getContext('2d', { willReadFrequently: true });
+					if (!ctx) return;
+					ctx.drawImage(img, 0, 0);
+					const data = ctx.getImageData(0, 0, c.width, c.height).data;
+					bottoms[l.url] = {
+						nw: c.width,
+						nh: c.height,
+						bottom: bottomRows(data, c.width, c.height)
+					};
+				})
+				.catch(() => {});
+		}
+	});
+	const outlines = $derived<(Outline & { z: number })[]>(
+		layers.filter((l) => l.z >= FLOOR_Z).map((l) => ({ box: l.box, z: l.z, ...bottoms[l.url] }))
+	);
+	/** Spots Mochi may stand on: on the floor, with a realistic distance to all furniture. */
+	const free = (p: Point) => inside(WANDER_AREA, p) && clearOf(p, outlines);
+	/** Where Mochi takes off for the bed: the free spot nearest to its place on the bed. */
+	const launch = $derived(bed ? (nearestFree(footOf(bed.box), free) ?? BED_LAUNCH) : BED_LAUNCH);
 
 	const sitting = $derived((onBed ?? !bedArriving) && bed != null);
 	const spot = $derived(
 		sitting && bed
 			? bed
-			: { url: MOCHI.floor.url, box: floorBox(onBed === null && bedArriving ? BED_LAUNCH : at) }
+			: { url: MOCHI.floor.url, box: floorBox(onBed === null && bedArriving ? launch : at) }
 	);
 
 	/** A new bed is (or was) dropping in and Mochi still has to hop on (read by the loop). */
@@ -59,10 +108,10 @@
 		untrack(() => {
 			if (busy) return;
 			onBed = false;
-			at = BED_LAUNCH;
+			at = launch;
 		});
 	});
-	const zIndex = $derived(flightZ ?? (sitting ? 2 * MOCHI.bedZ : floorZIndex(layers, spot.box)));
+	const zIndex = $derived(flightZ ?? (sitting ? 2 * MOCHI.bedZ : floorZIndex(outlines, spot.box)));
 
 	let wrap = $state<HTMLDivElement>();
 	let hopper = $state<HTMLDivElement>();
@@ -76,15 +125,28 @@
 		while (Date.now() < end && !bedPending) await sleep(Math.min(100, end - Date.now()));
 	}
 	const done = (a: Animation) => a.finished.catch(() => {});
+	/** Hops and the happy dance run one after another, never at the same time. */
+	let queue: Promise<unknown> = Promise.resolve();
+	function exclusive(fn: () => Promise<void>): Promise<void> {
+		const run = queue.then(fn);
+		queue = run.catch(() => {});
+		return run;
+	}
 	const sq = (sx: number, sy: number) => `scale(${face * sx}, ${sy})`;
 
 	/**
 	 * One hop to a new place: squash down, take off stretched, arc through the air, land with a
 	 * squash and settle. `size` 0..1 scales how springy it is (1 = the big leap onto the bed).
 	 */
-	async function hop(to: { bed: boolean; at: Point }, size: number) {
+	const hop = (to: { bed: boolean; at: Point }, size: number) => exclusive(() => hopNow(to, size));
+	/** During a hop: where it took off (Mochi is still on its way, taps there count too). */
+	let hopFrom: Box | null = null;
+	async function hopNow(to: { bed: boolean; at: Point }, size: number) {
 		if (!wrap || !hopper || !body) return;
+		// the elements stay usable for this hop even if Mochi is removed meanwhile
+		const [w, hp, bd] = [wrap, hopper, body];
 		const from = spot.box;
+		hopFrom = from;
 		const fromZ = zIndex;
 		const toBox: Box = to.bed && bed ? bed.box : floorBox(to.at);
 		const f0 = footOf(from);
@@ -94,7 +156,7 @@
 
 		busy = true;
 		await done(
-			body.animate(
+			bd.animate(
 				[{ transform: sq(1, 1) }, { transform: sq(1.1 + 0.08 * size, 0.88 - 0.06 * size) }],
 				{
 					duration: 110 + 60 * size,
@@ -106,7 +168,7 @@
 		// move to the landing spot, then play the way there backwards from the take-off spot (FLIP)
 		onBed = to.bed;
 		at = to.at;
-		const toZ = to.bed ? 2 * MOCHI.bedZ : floorZIndex(layers, toBox);
+		const toZ = to.bed ? 2 * MOCHI.bedZ : floorZIndex(outlines, toBox);
 		flightZ = Math.max(fromZ, toZ);
 		await tick();
 		const dx = ((f0.x - f1.x) / toBox.w) * 100;
@@ -114,11 +176,11 @@
 		const s = from.w / toBox.w;
 		const lift = ((Math.abs(f1.y - f0.y) / 2 + 22 + 70 * size) / toBox.h) * 100;
 		const flight = [
-			wrap.animate(
-				[{ transform: `translate(${dx}%, ${dy}%) scale(${s})` }, { transform: 'none' }],
-				{ duration: ms, easing: 'cubic-bezier(0.3, 0.1, 0.5, 1)' }
-			),
-			hopper.animate(
+			w.animate([{ transform: `translate(${dx}%, ${dy}%) scale(${s})` }, { transform: 'none' }], {
+				duration: ms,
+				easing: 'cubic-bezier(0.3, 0.1, 0.5, 1)'
+			}),
+			hp.animate(
 				[
 					{ transform: 'translateY(0)', easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
 					{ transform: `translateY(-${lift}%)`, easing: 'cubic-bezier(0.6, 0, 0.8, 0.4)' },
@@ -126,7 +188,7 @@
 				],
 				{ duration: ms }
 			),
-			body.animate(
+			bd.animate(
 				[
 					{ transform: sq(0.86, 1.16) },
 					{ transform: sq(1, 1), offset: 0.45 },
@@ -137,8 +199,9 @@
 		];
 		await Promise.all(flight.map(done));
 		flightZ = null;
+		hopFrom = null;
 		await done(
-			body.animate(
+			bd.animate(
 				[
 					{ transform: sq(1.16 + 0.06 * size, 0.84 - 0.04 * size) },
 					{ transform: sq(0.95, 1.05), offset: 0.45 },
@@ -149,6 +212,92 @@
 			)
 		);
 		busy = false;
+	}
+
+	/** Bounces of the happy dance and how long each takes. */
+	const BOUNCES = 7;
+	const BOUNCE_MS = 300;
+
+	/**
+	 * Tap on the room at canvas point (x, y): when it hits Mochi, Mochi bounces up and down in
+	 * place for joy (with a little wiggle and happy eyes). Returns whether Mochi was hit.
+	 */
+	export function tapAt(x: number, y: number): boolean {
+		const b = spot.box;
+		const mid = hopFrom && {
+			...b,
+			x: (hopFrom.x + b.x) / 2,
+			y: (hopFrom.y + b.y) / 2
+		};
+		if (![b, hopFrom, mid].some((box) => box && onMochi(box, x, y))) return false;
+		if (!happy) void exclusive(dance);
+		return true;
+	}
+
+	async function dance() {
+		happy = true;
+		if (prefersReducedMotion.current || !wrap || !hopper || !body) {
+			await sleep(1400);
+			happy = false;
+			return;
+		}
+		const [w, hp, bd] = [wrap, hopper, body];
+		busy = true;
+		await done(
+			bd.animate([{ transform: sq(1, 1) }, { transform: sq(1.18, 0.82) }], {
+				duration: 120,
+				easing: 'ease-out'
+			})
+		);
+		const lift = (48 / spot.box.h) * 100;
+		const total = BOUNCES * BOUNCE_MS;
+		await Promise.all(
+			[
+				hp.animate(
+					[
+						{ transform: 'translateY(0)', easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' },
+						{ transform: `translateY(-${lift}%)`, easing: 'cubic-bezier(0.6, 0, 0.8, 0.4)' },
+						{ transform: 'translateY(0)' }
+					],
+					{ duration: BOUNCE_MS, iterations: BOUNCES }
+				),
+				bd.animate(
+					[
+						{ transform: sq(1.18, 0.82) },
+						{ transform: sq(0.86, 1.16), offset: 0.18 },
+						{ transform: sq(1, 1), offset: 0.5 },
+						{ transform: sq(0.94, 1.07), offset: 0.85 },
+						{ transform: sq(1.18, 0.82) }
+					],
+					{ duration: BOUNCE_MS, iterations: BOUNCES }
+				),
+				// wiggle from side to side, two bounces per swing
+				w.animate(
+					[
+						{ transform: 'rotate(0)' },
+						{ transform: 'rotate(-7deg)' },
+						{ transform: 'rotate(0)' },
+						{ transform: 'rotate(7deg)' },
+						{ transform: 'rotate(0)' }
+					],
+					{ duration: total / (BOUNCES / 2), iterations: BOUNCES / 2, easing: 'ease-in-out' }
+				)
+			].map(done)
+		);
+		await done(
+			bd.animate(
+				[
+					{ transform: sq(1.18, 0.82) },
+					{ transform: sq(0.95, 1.05), offset: 0.45 },
+					{ transform: sq(1.02, 0.98), offset: 0.75 },
+					{ transform: sq(1, 1) }
+				],
+				{ duration: 320, easing: 'ease-out' }
+			)
+		);
+		busy = false;
+		await sleep(250);
+		happy = false;
 	}
 
 	/** Hops across the floor to `to`, with little pauses in between. */
@@ -202,17 +351,24 @@
 					bedPending = false;
 					await sleep(1100);
 					if (alive() && bed && !sitting) {
-						await walk(BED_LAUNCH, alive);
-						if (alive() && bed) await hop({ bed: true, at: BED_LAUNCH }, 1);
+						await walk(launch, alive);
+						if (alive() && bed) await hop({ bed: true, at: launch }, 1);
 					}
 				} else if (sitting) {
-					if (Math.random() < 0.6) await hop({ bed: false, at: BED_LAUNCH }, 0.7);
-				} else if (bed && Math.random() < 0.3) {
-					await walk(BED_LAUNCH, alive);
+					if (Math.random() < 0.6) await hop({ bed: false, at: launch }, 0.7);
+				} else if (!free(at)) {
+					// too close to furniture (e.g. something new was placed here): step away
+					const to = nearestFree(at, free);
+					if (to) await walk(to, alive);
+				} else if (bed && Math.random() < 0.5 && walkable(at, launch, free)) {
+					await walk(launch, alive);
 					await sleep(rand(300, 700));
-					if (alive() && bed) await hop({ bed: true, at: BED_LAUNCH }, 1);
+					if (alive() && bed) await hop({ bed: true, at: launch }, 1);
 				} else {
-					await walk(randomFloorPoint(at), alive);
+					await walk(
+						randomFloorPoint(at, (p) => free(p) && walkable(at, p, free)),
+						alive
+					);
 				}
 				await nap(sitting ? rand(2000, 4500) : rand(700, 2200));
 			}
@@ -236,7 +392,7 @@
 			style:--face={face}
 		>
 			<img src={spot.url} alt="" draggable="false" class="h-full w-full max-w-none" />
-			{#if blinking && eyes}
+			{#if (blinking || happy) && eyes}
 				<svg
 					class="absolute inset-0 h-full w-full"
 					viewBox="0 0 {eyes.w} {eyes.h}"
@@ -245,7 +401,9 @@
 					{#each eyes.eyes as e, i (i)}
 						<ellipse cx={e.cx} cy={e.cy} rx={e.rx + 1.5} ry={e.ry + 1.5} fill={e.skin} />
 						<path
-							d="M{e.cx - e.rx - 0.5} {e.cy} q{e.rx + 0.5} {e.ry * 0.8} {2 * e.rx + 1} 0"
+							d={happy
+								? `M${e.cx - e.rx - 0.5} ${e.cy + e.ry * 0.35} q${e.rx + 0.5} ${-e.ry * 1.1} ${2 * e.rx + 1} 0`
+								: `M${e.cx - e.rx - 0.5} ${e.cy} q${e.rx + 0.5} ${e.ry * 0.8} ${2 * e.rx + 1} 0`}
 							fill="none"
 							stroke="#24160f"
 							stroke-width={Math.max(1.6, e.rx * 0.5)}

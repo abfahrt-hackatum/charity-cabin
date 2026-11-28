@@ -34,8 +34,12 @@ describe('mochiLayer', () => {
 	it('sits on the bed at its level, or on the floor without one', () => {
 		expect(mochiLayer([]).box).toEqual(MOCHI.floor.box);
 		expect(mochiLayer([{ id: 'bed' }]).box).toEqual(MOCHI.bed[1].box);
+		// same size on every bed, feet where the art pack puts them
 		const bed3 = { id: 'bed', upgrade: { level: 3, maxLevel: 3, next: null } };
-		expect(mochiLayer([bed3]).box).toEqual(MOCHI.bed[3].box);
+		const b3 = mochiLayer([bed3]).box;
+		const art = MOCHI.bed[3].box;
+		expect([b3.w, b3.h]).toEqual([MOCHI.floor.box.w, MOCHI.floor.box.h]);
+		expect([b3.x + b3.w / 2, b3.y + b3.h]).toEqual([art.x + art.w / 2, art.y + art.h]);
 		expect(mochiLayer([bed3]).z).toBe(MOCHI.bedZ);
 	});
 });

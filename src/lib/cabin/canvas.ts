@@ -91,8 +91,7 @@ export const MOCHI_ID = '__mochi';
 export const BED_ID = 'bed';
 export function mochiLayer(layers: Pick<Layer, 'id' | 'upgrade'>[]): Layer {
 	const bed = layers.find((l) => l.id === BED_ID);
-	const level = bed ? (bed.upgrade?.level ?? 1) : 0;
-	const spot = MOCHI.bed[level] ?? (bed ? MOCHI.bed[1] : MOCHI.floor);
+	const spot = bed ? mochiOnBed(bed.upgrade?.level ?? 1) : MOCHI.floor;
 	return {
 		id: MOCHI_ID,
 		name: 'Mochi',
@@ -100,6 +99,16 @@ export function mochiLayer(layers: Pick<Layer, 'id' | 'upgrade'>[]): Layer {
 		box: spot.box,
 		z: bed ? MOCHI.bedZ : MOCHI.floorZ
 	};
+}
+
+/**
+ * Mochi's spot on the bed at a bed level. The art pack draws it smaller on some beds; Mochi
+ * keeps its floor size (and art), standing where the pack puts its feet.
+ */
+export function mochiOnBed(level: number): { url: string; box: Box } {
+	const b = (MOCHI.bed[level] ?? MOCHI.bed[1]).box;
+	const { w, h } = MOCHI.floor.box;
+	return { url: MOCHI.floor.url, box: { x: b.x + b.w / 2 - w / 2, y: b.y + b.h - h, w, h } };
 }
 
 /** Box as percentages of the canvas, for absolute positioning. */

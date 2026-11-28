@@ -149,6 +149,8 @@
 		)
 	);
 
+	/** Mochi (taps on it make it bounce instead of selecting an item). */
+	let mochiRef = $state<{ tapAt: (x: number, y: number) => boolean }>();
 	/** Mochi's resting spot: on the bed, or on the floor without one (Mochi itself wanders). */
 	const mochi = $derived(mochiLayer(layers));
 
@@ -279,6 +281,7 @@
 			{/if}
 		{/each}
 		<Mochi
+			bind:this={mochiRef}
 			{layers}
 			bedArriving={celebrate?.fx.kind === 'place' && celebrate.fx.id === BED_ID && !celebrate.play}
 		/>
@@ -341,7 +344,11 @@
 		{initialZoom}
 		focus={focusBox}
 		onfocused={land}
-		ontap={onselect ? (x: number, y: number) => onselect(hit(x, y)?.id ?? null) : undefined}
+		ontap={onselect
+			? (x: number, y: number) => {
+					if (!mochiRef?.tapAt(x, y)) onselect(hit(x, y)?.id ?? null);
+				}
+			: undefined}
 	>
 		{@render scene()}
 	</ZoomPan>
