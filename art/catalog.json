@@ -184,7 +184,7 @@
 			"description": "Pencils for homework and drawings – every child deserves to learn.",
 			"price": 15,
 			"kind": "floor",
-			"z": 10740,
+			"z": 10715,
 			"ngo": "unicef",
 			"months": 5
 		},
@@ -331,7 +331,7 @@
 		}
 	},
 	"$overrides": "Explicit offsets [dx, dy] for a prop sprite on a parent level, replacing the mapped one: { itemId: { itemLevel: { parentLevel: [dx, dy] } } }.",
-	"overrides": {},
+	"overrides": { "pen-cup": { "1": { "1": [24, -14], "2": [50, -27], "3": [50, -27] } } },
 	"mascot": {
 		"$comment": "Mochi, the plush. Sits on the bed (mapped with the bed surfaces like a prop), or on the floor without a bed.",
 		"group": "plush",
