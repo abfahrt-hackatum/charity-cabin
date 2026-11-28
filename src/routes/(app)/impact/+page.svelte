@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sectionSnap } from '#lib/sectionSnap.js';
 	import { resolve } from '$app/paths';
 	import CumulativeChart from '#lib/components/CumulativeChart.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -72,7 +73,7 @@
 
 <svelte:head><title>Your impact · Charity Cabin</title></svelte:head>
 
-<main class="min-h-dvh px-5 pt-6 pb-10">
+<main class="min-h-dvh px-5 pt-6 pb-10" {@attach sectionSnap}>
 	<PageHeader
 		title="Your impact"
 		back={resolve('/(app)/room')}

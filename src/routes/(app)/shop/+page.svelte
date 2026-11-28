@@ -8,6 +8,7 @@
 	import ItemThumb from '#lib/components/ItemThumb.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
+	import { sectionSnap } from '#lib/sectionSnap.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -18,7 +19,7 @@
 
 <svelte:head><title>Shop · Charity Cabin</title></svelte:head>
 
-<main class="flex min-h-dvh flex-col px-5 pt-6 pb-10">
+<main class="flex min-h-dvh flex-col px-5 pt-6 pb-10" {@attach sectionSnap}>
 	<PageHeader title="Shop" back={resolve('/(app)/room')}>
 		{#snippet aside()}<GlimmerPill amount={balance} />{/snippet}
 	</PageHeader>
