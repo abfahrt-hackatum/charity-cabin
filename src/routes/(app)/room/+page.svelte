@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { BUILD_DAYS, glimmers } from '#lib/domain.js';
 	import Button from '#lib/components/Button.svelte';
 	import InfoLine from '#lib/components/InfoLine.svelte';
@@ -116,6 +117,9 @@
 		return () => clearTimeout(toastTimer);
 	});
 
+	/** Wide screens show the whole room (the mobile view starts zoomed in). */
+	const wide = new MediaQuery('min-width: 768px');
+
 	const actions: { href: string; label: string; icon: IconName }[] = [
 		{ href: resolve('/(app)/shop'), label: 'Shop', icon: 'bag' },
 		{ href: resolve('/(app)/impact'), label: 'Impact', icon: 'heart' },
@@ -125,10 +129,12 @@
 
 <svelte:head><title>Your cabin · Charity Cabin</title></svelte:head>
 
-<main class="relative h-dvh overflow-hidden">
+<!-- on wide screens the room leaves the mobile column and fills the window -->
+<main class="relative h-dvh overflow-hidden md:fixed md:inset-0">
 	<Room
 		layers={data.layers}
 		zoomable
+		initialZoom={wide.current ? 1 : 1.4}
 		{highlight}
 		onselect={toggle}
 		selected={selectedId}
@@ -150,7 +156,7 @@
 
 	{#if !selected}
 		<nav
-			class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-2"
+			class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-2 md:top-1/2 md:right-6 md:bottom-auto md:-translate-y-1/2"
 			aria-label="Main"
 		>
 			{#each actions as a (a.href)}

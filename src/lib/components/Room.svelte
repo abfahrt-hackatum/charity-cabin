@@ -27,7 +27,8 @@
 		onselect,
 		selected = null,
 		budget,
-		fx = null
+		fx = null,
+		initialZoom = 1.4
 	}: {
 		/** Item layers to draw (any order; sorted by z). */
 		layers: Layer[];
@@ -47,6 +48,8 @@
 		budget?: number;
 		/** One-off animation for a just placed or upgraded item (plays after the camera glide). */
 		fx?: RoomFx | null;
+		/** Zoomable view: zoom level to start at (1 = whole room). */
+		initialZoom?: number;
 	} = $props();
 
 	// --- placement / upgrade animation ---
@@ -329,7 +332,7 @@
 {#if zoomable}
 	<ZoomPan
 		room={ROOM_BOX}
-		initialZoom={1.4}
+		{initialZoom}
 		focus={focusBox}
 		onfocused={land}
 		ontap={onselect ? (x: number, y: number) => onselect(hit(x, y)?.id ?? null) : undefined}
