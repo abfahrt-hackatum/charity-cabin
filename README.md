@@ -35,6 +35,9 @@ daily glimmers and loyalty unlocks.
 - **Cabin:** a fullscreen, zoomable room (`Room.svelte`, `ZoomPan.svelte`, math in `src/lib/zoom.ts`).
   Each item is a swappable full-canvas image layer with its own spot and a z order. See
   [static/cabin/README.md](static/cabin/README.md).
+- **Upgrades:** every item has up to 3 levels with their own art, a price that grows per level
+  and a build period (3 days, then 7) before the next upgrade. Tap an item in the room to upgrade
+  it. Rules: `upgradeState` in `src/lib/domain.ts`.
 - **Shop:** a carousel with 5 offers per user (`pickOffers` in `src/lib/domain.ts`). Buying an
   item returns to the room, which highlights the new item.
 - **NGO studio** (`/ngo`): NGO accounts manage news posts and their loyalty rewards. Uploads go

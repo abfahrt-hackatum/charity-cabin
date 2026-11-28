@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { checkLayer, parseAssetForm } from '#lib/server/assets.js';
+import { checkLayer, parseAssetForm, storeLevelLayers } from '#lib/server/assets.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { deleteUpload, storeUpload } from '#lib/server/media.js';
 import { requireNgo } from '#lib/server/ngo.js';
@@ -44,6 +44,8 @@ export const actions = {
 			'image/webp'
 		]);
 		if (thumb && 'error' in thumb) return fail(400, { error: thumb.error });
+		const levels = await storeLevelLayers(data, ngoId, asset);
+		if ('error' in levels) return fail(400, { error: levels.error });
 
 		let { layerUrl, thumbUrl } = asset;
 		if (layer) {
@@ -56,7 +58,7 @@ export const actions = {
 		}
 		await db
 			.update(schema.item)
-			.set({ ...fields, layerUrl, thumbUrl })
+			.set({ ...fields, ...levels, layerUrl, thumbUrl })
 			.where(eq(schema.item.id, asset.id));
 		redirect(303, '/ngo/assets');
 	}

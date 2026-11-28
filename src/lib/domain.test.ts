@@ -6,6 +6,10 @@ import {
 	loyaltyProgress,
 	normalisePercents,
 	pickOffers,
+	displayProgress,
+	maxLevel,
+	upgradeCost,
+	upgradeState,
 	rebalance,
 	splitDonation,
 	wallet
@@ -151,5 +155,56 @@ describe('rebalance', () => {
 	});
 	it('pins a single share to 100', () => {
 		expect(rebalance([100], 0, 20)).toEqual([100]);
+	});
+});
+
+describe('upgrades', () => {
+	const item = { price: 30, maxLevel: 3 };
+	it('costs more each level', () => {
+		expect(upgradeCost(30, 2)).toBe(45);
+		expect(upgradeCost(30, 3)).toBe(75);
+	});
+	it('waits for the build period', () => {
+		const s = upgradeState({ ...item, level: 1, levelSince: 0 }, 2.5 * DAY_MS);
+		expect(s.next).toMatchObject({ level: 2, cost: 45, ready: false, daysLeft: 1, buildDays: 3 });
+		expect(s.next?.progress).toBeCloseTo(2.5 / 3);
+		const done = upgradeState({ ...item, level: 1, levelSince: 0 }, 4 * DAY_MS).next;
+		expect(done).toMatchObject({ ready: true, daysLeft: 0, progress: 1 });
+	});
+	it('has a longer build period for level 3', () => {
+		const s = upgradeState({ ...item, level: 2, levelSince: 0 }, 6 * DAY_MS);
+		expect(s.next).toMatchObject({ level: 3, cost: 75, ready: false, daysLeft: 1 });
+	});
+	it('stops at the highest level', () => {
+		expect(upgradeState({ ...item, level: 3, levelSince: 0 }, 99 * DAY_MS).next).toBeNull();
+		expect(
+			upgradeState({ ...item, maxLevel: 2, level: 2, levelSince: 0 }, 99 * DAY_MS).next
+		).toBeNull();
+	});
+	it('derives the max level from the available art', () => {
+		expect(maxLevel({})).toBe(1);
+		expect(maxLevel({ layerUrl2: 'a' })).toBe(2);
+		expect(maxLevel({ layerUrl2: 'a', layerUrl3: 'b' })).toBe(3);
+		expect(maxLevel({ layerUrl3: 'b' })).toBe(1);
+	});
+});
+
+describe('displayProgress', () => {
+	it('never looks empty', () => {
+		expect(displayProgress(0)).toBeCloseTo(0.06);
+		expect(displayProgress(-1)).toBeCloseTo(0.06);
+		expect(displayProgress(NaN)).toBeCloseTo(0.06);
+	});
+	it('only looks full when done', () => {
+		expect(displayProgress(1)).toBe(1);
+		expect(displayProgress(0.999)).toBeLessThan(1);
+		expect(displayProgress(0.99)).toBeLessThanOrEqual(0.97);
+	});
+	it('is monotonic and slows down towards the end', () => {
+		const steps = [0, 0.25, 0.5, 0.75, 0.95].map((p) => displayProgress(p));
+		for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
+		expect(displayProgress(0.25) - displayProgress(0)).toBeGreaterThan(
+			displayProgress(0.75) - displayProgress(0.5)
+		);
 	});
 });

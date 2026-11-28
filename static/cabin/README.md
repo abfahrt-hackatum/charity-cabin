@@ -34,13 +34,21 @@ roughly the same place. If it moves, re-measure its box and z (see below).
 | `room-base.svg`        | Empty room: walls, windows, floor                       |
 | `mascot.svg`           | Mochi, the mascot (gets a gentle CSS bob animation)     |
 | `items/<item-id>.svg`  | One layer per shop item; the file name is the item id   |
+| `items/<item-id>@2.svg`, `@3.svg` | Upgrade levels 2 and 3 of the item (same canvas and spot) |
 | `manifest.json`        | Kind and parent of the demo items (input for measuring) |
 | `logo.svg`, `hero.svg` | App logo and the login illustration                     |
+
+## Upgrade levels
+
+Items can be upgraded twice. Each level is its own full-canvas layer at the **same spot**
+(`<item-id>@2.svg`, `<item-id>@3.svg`, referenced by `layer_url_2` / `layer_url_3`). The item's box
+covers all levels, and its z comes from the level-1 art. An item without level-2 art can't be upgraded.
+The demo level art (a warm glow plus sparkles) comes from `scripts/generate-level-art.mjs`.
 
 ## Updating art
 
 1. Replace `items/<item-id>.svg` (or add a PNG and change the item's `layer_url` in a migration).
-2. If the artwork moved, run `node scripts/measure-art.mjs static/cabin` (needs `rsvg-convert` and
+2. If the artwork moved, run `npm run art:measure` (needs `rsvg-convert` and
    ImageMagick). It prints `UPDATE` statements with the new boxes and z values; put them into a new
    migration in `drizzle/`.
 

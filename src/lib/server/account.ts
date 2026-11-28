@@ -3,11 +3,14 @@ import {
 	clock,
 	earnedTokens,
 	loyaltyProgress,
+	maxLevel,
 	pickOffers,
 	splitDonation,
 	virtualNow,
 	wallet,
-	type Clock
+	upgradeState,
+	type Clock,
+	type UpgradeState
 } from '#lib/domain.js';
 import { db, schema } from './db';
 import type { Item, User } from './db/schema';
@@ -95,7 +98,13 @@ export async function monthsPerNgo(userId: string) {
 /** Room contents: placed items keyed by slot. */
 export async function getOwnedItems(userId: string) {
 	return db
-		.select({ item: schema.item, placed: schema.ownedItem.placed })
+		.select({
+			item: schema.item,
+			placed: schema.ownedItem.placed,
+			level: schema.ownedItem.level,
+			levelSince: schema.ownedItem.levelSince,
+			createdAt: schema.ownedItem.createdAt
+		})
 		.from(schema.ownedItem)
 		.innerJoin(schema.item, eq(schema.ownedItem.itemId, schema.item.id))
 		.where(eq(schema.ownedItem.userId, userId))
@@ -108,7 +117,16 @@ export type RoomLayer = {
 	name: string;
 	z: number;
 	box: Box;
+	/** Only for owned items in the user's room. */
+	upgrade?: UpgradeState;
 };
+
+/** Layer art for an item at a level (falls back to the highest available level below). */
+export function layerUrlFor(i: Item, level: number): string {
+	if (level >= 3 && i.layerUrl3) return i.layerUrl3;
+	if (level >= 2 && i.layerUrl2) return i.layerUrl2;
+	return i.layerUrl;
+}
 
 export const toLayer = (i: Item): RoomLayer => ({
 	id: i.id,
@@ -125,9 +143,24 @@ export async function getCatalogLayers(): Promise<RoomLayer[]> {
 }
 
 /** Everything the donor owns, drawn in the room (sorted by the Room component). */
-export async function getRoomLayers(userId: string): Promise<RoomLayer[]> {
-	const owned = await getOwnedItems(userId);
-	return owned.filter((o) => o.placed).map((o) => toLayer(o.item));
+export async function getRoomLayers(user: User): Promise<RoomLayer[]> {
+	const owned = await getOwnedItems(user.id);
+	const now = virtualNow(user.timeOffsetDays);
+	return owned
+		.filter((o) => o.placed)
+		.map((o) => ({
+			...toLayer(o.item),
+			url: layerUrlFor(o.item, o.level),
+			upgrade: upgradeState(
+				{
+					level: o.level,
+					levelSince: (o.levelSince ?? o.createdAt).getTime(),
+					price: o.item.price,
+					maxLevel: maxLevel(o.item)
+				},
+				now
+			)
+		}));
 }
 
 /** Catalog with ownership, availability and loyalty state for a user. */

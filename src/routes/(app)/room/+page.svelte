@@ -1,11 +1,16 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { glimmers } from '#lib/domain.js';
+	import { BUILD_DAYS, glimmers } from '#lib/domain.js';
+	import Button from '#lib/components/Button.svelte';
+	import InfoLine from '#lib/components/InfoLine.svelte';
+	import ItemSheet from '#lib/components/ItemSheet.svelte';
+	import ProgressBar from '#lib/components/ProgressBar.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import GlimmerPill from '#lib/components/GlimmerPill.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
@@ -17,6 +22,29 @@
 	let busy = $state(false);
 	let toast = $state<string | null>(null);
 	let highlight = $state<string | null>(null);
+	let selectedId = $state<string | null>(null);
+	let upgrading = $state(false);
+	let upgradeError = $state<string | null>(null);
+	const selected = $derived(data.layers.find((l) => l.id === selectedId) ?? null);
+	const balance = $derived(data.wallet.balance);
+
+	function select(id: string | null) {
+		selectedId = id;
+		upgradeError = null;
+		if (id) toast = null;
+	}
+
+	/** Tap on an item or its upgrade badge: opens its sheet, or closes it if it's already open. */
+	function toggle(id: string | null) {
+		select(id && id === selectedId ? null : id);
+	}
+
+	/** Restart the glow even when the same item is highlighted again. */
+	async function glow(id: string) {
+		highlight = null;
+		await tick();
+		highlight = id;
+	}
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// Collected glimmers fly from the Collect button into the balance pill.
@@ -74,7 +102,7 @@
 <svelte:head><title>Your cabin · Charity Cabin</title></svelte:head>
 
 <main class="relative h-dvh overflow-hidden">
-	<Room layers={data.layers} zoomable {highlight} />
+	<Room layers={data.layers} zoomable {highlight} onselect={toggle} selected={selectedId} />
 
 	<header
 		class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]"
@@ -88,35 +116,34 @@
 		</div>
 	</header>
 
-	<nav
-		class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
-		aria-label="Main"
-	>
-		{#each actions as a (a.href)}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-			<a
-				href={a.href}
-				class="grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_5px_0_0_var(--color-line),0_10px_24px_-10px_rgb(154_74_46/0.45)] transition active:translate-y-[5px] active:shadow-none"
-				aria-label={a.label}
-				title={a.label}
-			>
-				<Icon name={a.icon} size={24} />
-			</a>
-		{/each}
-	</nav>
+	{#if !selected}
+		<nav
+			class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+			aria-label="Main"
+		>
+			{#each actions as a (a.href)}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+				<a
+					href={a.href}
+					class="grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_5px_0_0_var(--color-line),0_10px_24px_-10px_rgb(154_74_46/0.45)] transition active:translate-y-[5px] active:shadow-none"
+					aria-label={a.label}
+					title={a.label}
+				>
+					<Icon name={a.icon} size={24} />
+				</a>
+			{/each}
+		</nav>
+	{/if}
 
 	<div
 		class="pointer-events-none absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col items-start gap-3 pr-24 pl-4"
 	>
-		{#if toast}
-			<p
-				class="pointer-events-auto rounded-card bg-cocoa px-4 py-3 text-sm font-bold text-cream shadow-warm"
-				role="status"
-			>
-				{toast}
-			</p>
+		{#if toast && !selected}
+			<Toast message={toast} />
 		{/if}
-		{#if data.wallet.claimable > 0}
+		{#if selected}
+			<!-- item panel replaces the collect button while open -->
+		{:else if data.wallet.claimable > 0}
 			<form
 				method="POST"
 				action="?/collect"
@@ -153,6 +180,114 @@
 			</p>
 		{/if}
 	</div>
+
+	{#if selected}
+		{@const up = selected.upgrade}
+		{@const next = up?.next ?? null}
+		<ItemSheet
+			floating
+			title={selected.name}
+			price={next?.cost ?? null}
+			priceMuted={!!next && (!next.ready || balance < next.cost)}
+			description={!up || up.maxLevel === 1
+				? 'This item has no upgrades.'
+				: !next
+					? 'Fully upgraded – it can’t get any cozier.'
+					: `Upgrade to level ${next.level} for a new look.`}
+			label="{selected.name}: upgrade"
+		>
+			{#snippet badge()}
+				{#if up && up.maxLevel > 1}
+					<p class="mb-1 flex items-center gap-1.5 text-xs font-extrabold text-mocha">
+						<span class="flex gap-1" aria-hidden="true">
+							{#each Array.from({ length: up.maxLevel }, (_, i) => i) as i (i)}
+								<span class={['h-2 w-2 rounded-full', i < up.level ? 'bg-mustard' : 'bg-line']}
+								></span>
+							{/each}
+						</span>
+						Level {up.level} of {up.maxLevel}
+					</p>
+				{/if}
+			{/snippet}
+			{#snippet details()}
+				{#if next && !next.ready}
+					<!-- same box as the loyalty progress in the purchase sheet -->
+					<div class="mt-4 rounded-card bg-tile p-3">
+						<div class="mb-1.5 flex justify-between gap-3 text-sm font-bold">
+							<span>Building level {next.level}</span>
+							<span class="text-mocha">
+								{next.daysLeft}
+								{next.daysLeft === 1 ? 'day' : 'days'} left
+							</span>
+						</div>
+						<ProgressBar
+							value={next.progress}
+							color="var(--color-sage)"
+							label="Building level {next.level}: {Math.round(next.progress * 100)}%"
+						/>
+					</div>
+				{:else if next}
+					<InfoLine icon="clock">
+						{#if next.level < up!.maxLevel}
+							Then level {next.level + 1} takes {BUILD_DAYS[next.level - 1]} days to build
+						{:else}
+							The last upgrade for this item
+						{/if}{#if balance >= next.cost}
+							&nbsp;· you’ll have {glimmers(balance - next.cost)} left{/if}
+					</InfoLine>
+				{/if}
+				{#if upgradeError}
+					<p class="mt-3 font-bold text-clay" role="alert">{upgradeError}</p>
+				{/if}
+			{/snippet}
+			{#snippet actions()}
+				{#if !next}
+					<Button variant="secondary" block disabled>
+						<Icon name="check" size={18} />
+						{up && up.maxLevel > 1 ? 'Fully upgraded' : 'No upgrades'}
+					</Button>
+				{:else if !next.ready}
+					<Button block disabled>
+						<Icon name="clock" size={18} /> Ready in {next.daysLeft}
+						{next.daysLeft === 1 ? 'day' : 'days'}
+					</Button>
+				{:else if balance < next.cost}
+					<Button block disabled>Need {glimmers(next.cost - balance)} more</Button>
+				{:else}
+					<form
+						method="POST"
+						action="?/upgrade"
+						class="w-full"
+						use:enhance={() => {
+							upgrading = true;
+							upgradeError = null;
+							return async ({ update, result }) => {
+								await update();
+								upgrading = false;
+								const d =
+									result.type === 'success' || result.type === 'failure' ? result.data : undefined;
+								if (result.type === 'success' && typeof d?.upgraded === 'string') {
+									const name = typeof d.name === 'string' ? d.name : 'Item';
+									select(null);
+									void glow(d.upgraded);
+									showToast(`${name} upgraded to level ${Number(d.level)}!`);
+								} else if (result.type === 'failure') {
+									upgradeError =
+										typeof d?.upgradeError === 'string' ? d.upgradeError : 'Upgrade failed.';
+								}
+							};
+						}}
+					>
+						<input type="hidden" name="item" value={selected.id} />
+						<Button type="submit" block disabled={upgrading}>
+							Upgrade to level {next.level}
+						</Button>
+					</form>
+				{/if}
+				<Button variant="ghost" onclick={() => select(null)}>Not now</Button>
+			{/snippet}
+		</ItemSheet>
+	{/if}
 
 	{#each flying as f (f.id)}
 		<span

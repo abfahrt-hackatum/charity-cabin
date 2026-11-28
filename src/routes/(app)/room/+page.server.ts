@@ -1,11 +1,12 @@
-import { error } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { error, fail } from '@sveltejs/kit';
+import { and, eq, sql } from 'drizzle-orm';
+import { glimmers, virtualNow } from '#lib/domain.js';
 import { getRoomLayers, getWallet } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	return { layers: await getRoomLayers(locals.user!.id) };
+	return { layers: await getRoomLayers(locals.user!) };
 };
 
 export const actions = {
@@ -19,5 +20,34 @@ export const actions = {
 			.set({ tokensCollected: w.earned })
 			.where(eq(schema.user.id, user.id));
 		return { collected: w.claimable };
+	},
+	upgrade: async ({ locals, request }) => {
+		const user = locals.user;
+		if (!user) error(401);
+		const itemId = (await request.formData()).get('item');
+		const layer = (await getRoomLayers(user)).find((l) => l.id === itemId);
+		const next = layer?.upgrade?.next;
+		if (!layer || !next) return fail(400, { upgradeError: 'This item can’t be upgraded.' });
+		if (!next.ready)
+			return fail(400, { upgradeError: `Still building – ready in ${next.daysLeft} days.` });
+		const { balance } = await getWallet(user);
+		if (balance < next.cost)
+			return fail(400, { upgradeError: `You need ${glimmers(next.cost - balance)} more.` });
+		// the level condition makes a double submit a no-op
+		await db
+			.update(schema.ownedItem)
+			.set({
+				level: next.level,
+				levelSince: new Date(virtualNow(user.timeOffsetDays)),
+				pricePaid: sql`${schema.ownedItem.pricePaid} + ${next.cost}`
+			})
+			.where(
+				and(
+					eq(schema.ownedItem.userId, user.id),
+					eq(schema.ownedItem.itemId, layer.id),
+					eq(schema.ownedItem.level, next.level - 1)
+				)
+			);
+		return { upgraded: layer.id, level: next.level, name: layer.name };
 	}
 } satisfies Actions;

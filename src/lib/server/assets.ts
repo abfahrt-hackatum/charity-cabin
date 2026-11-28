@@ -1,4 +1,5 @@
 import { CANVAS, isItemKind, type ItemKind } from '#lib/cabin/canvas.js';
+import { deleteUpload, storeUpload } from './media';
 import { text } from './ngo';
 
 export type AssetFields = {
@@ -65,4 +66,46 @@ export async function checkLayer(file: FormDataEntryValue | null): Promise<strin
 	const w = head.getUint32(16);
 	const h = head.getUint32(20);
 	return w === h ? null : `The layer must be square like the room canvas (got ${w} × ${h} px).`;
+}
+
+/**
+ * Handles the optional upgrade layers (levels 2 and 3) of the asset form: uploads new files,
+ * honours "remove" checkboxes and keeps the current art otherwise.
+ */
+export async function storeLevelLayers(
+	data: FormData,
+	ngoId: string,
+	current: { layerUrl2: string | null; layerUrl3: string | null } = {
+		layerUrl2: null,
+		layerUrl3: null
+	}
+): Promise<{ layerUrl2: string | null; layerUrl3: string | null } | { error: string }> {
+	const result = { ...current };
+	const uploaded: string[] = [];
+	const replaced: (string | null)[] = [];
+	for (const level of [2, 3] as const) {
+		const key = level === 2 ? 'layerUrl2' : 'layerUrl3';
+		const file = data.get(`layer${level}`);
+		const problem = await checkLayer(file);
+		if (problem) return cleanup(uploaded, `Level ${level}: ${problem}`);
+		const stored = await storeUpload(file, `items/${ngoId}`, ['image/png', 'image/svg+xml']);
+		if (stored && 'error' in stored) return cleanup(uploaded, `Level ${level}: ${stored.error}`);
+		if (stored) {
+			uploaded.push(stored.url);
+			replaced.push(result[key]);
+			result[key] = stored.url;
+		} else if (data.get(`removeLayer${level}`)) {
+			replaced.push(result[key]);
+			result[key] = null;
+		}
+	}
+	if (result.layerUrl3 && !result.layerUrl2)
+		return cleanup(uploaded, 'Level 3 art needs level 2 art as well.');
+	for (const url of replaced) await deleteUpload(url);
+	return result;
+}
+
+async function cleanup(uploaded: string[], error: string) {
+	for (const url of uploaded) await deleteUpload(url);
+	return { error };
 }

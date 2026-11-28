@@ -15,6 +15,7 @@
 		room,
 		initialZoom = 1,
 		focus,
+		ontap,
 		children
 	}: {
 		/** Canvas area that must stay on screen; fitted at zoom level 1. */
@@ -23,6 +24,8 @@
 		initialZoom?: number;
 		/** When set, the view glides to this box once (e.g. a newly bought item). */
 		focus?: Box | null;
+		/** Single tap/click (not a drag or double-tap), in canvas coordinates. */
+		ontap?: (x: number, y: number) => void;
 		children: Snippet;
 	} = $props();
 
@@ -63,6 +66,8 @@
 	const pointers: Record<number, { x: number; y: number }> = {};
 	const count = () => Object.keys(pointers).length;
 	let lastTap = { t: 0, x: 0, y: 0 };
+	let tapTimer: ReturnType<typeof setTimeout> | undefined;
+	const DOUBLE_TAP_MS = 280;
 	let moved = false;
 	let el: HTMLDivElement;
 
@@ -72,6 +77,8 @@
 	};
 
 	function onpointerdown(e: PointerEvent) {
+		// let buttons inside the scene (upgrade badges) receive normal clicks
+		if (e.target instanceof Element && e.target.closest('button')) return;
 		el.setPointerCapture(e.pointerId);
 		pointers[e.pointerId] = local(e);
 		moved = false;
@@ -106,12 +113,18 @@
 		delete pointers[e.pointerId];
 		if (!p || moved || count() > 0) return;
 		const now = performance.now();
-		if (now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+		if (now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+			clearTimeout(tapTimer);
 			const zoomedIn = view.k > minK * 1.3;
 			glide(clamp(zoomedIn ? centerOn(room, vp, minK) : zoomAt(view, 2.5, p.x, p.y)));
 			lastTap = { t: 0, x: 0, y: 0 };
 		} else {
 			lastTap = { t: now, ...p };
+			// wait to see whether this becomes a double-tap
+			const cx = (p.x - view.x) / view.k;
+			const cy = (p.y - view.y) / view.k;
+			clearTimeout(tapTimer);
+			tapTimer = setTimeout(() => ontap?.(cx, cy), DOUBLE_TAP_MS);
 		}
 	}
 
@@ -163,6 +176,7 @@
 		style:width="{CANVAS}px"
 		style:height="{CANVAS}px"
 		style:transform="translate({view.x}px, {view.y}px) scale({view.k})"
+		style:--zoom={view.k || 1}
 		style:visibility={view.k ? 'visible' : 'hidden'}
 	>
 		{@render children()}

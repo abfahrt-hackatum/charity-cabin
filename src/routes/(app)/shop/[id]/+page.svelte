@@ -2,8 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
-	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import InfoLine from '#lib/components/InfoLine.svelte';
+	import ItemSheet from '#lib/components/ItemSheet.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Room from '#lib/components/Room.svelte';
@@ -36,60 +37,47 @@
 		<Room {layers} outline={item.owned ? null : box} />
 	</div>
 
-	<section
-		class="mt-auto rounded-t-[28px] bg-card px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-12px_rgb(154_74_46/0.25)]"
+	<ItemSheet
+		title={item.name}
+		price={item.price}
+		priceMuted={tooPricey}
+		description={item.description}
 	>
-		<div class="flex items-start justify-between gap-3">
-			<div>
-				{#if item.loyalty}
-					<span
-						class="mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-extrabold text-white"
-						style:background={item.loyalty.ngoColor}
-					>
-						{item.loyalty.ngoName} exclusive
-					</span>
-				{/if}
-				<h2 class="text-2xl">{item.name}</h2>
-			</div>
-			<span
-				class="flex items-center gap-1.5 font-heading text-2xl font-semibold"
-				class:text-mocha={tooPricey}
-			>
-				<Glimmer size={24} muted={tooPricey} />
-				{item.price}
-			</span>
-		</div>
-		<p class="mt-1 text-mocha">{item.description}</p>
-
-		{#if item.loyalty}
-			<div class="mt-4 rounded-card bg-tile p-3">
-				<div class="mb-1.5 flex justify-between text-sm font-bold">
-					<span>
-						{item.loyalty.months} of {item.loyalty.required} months with {item.loyalty.ngoName}
-					</span>
-					{#if !locked}<span class="text-sage">Unlocked</span>{/if}
-				</div>
-				<ProgressBar
-					value={item.loyalty.ratio}
-					color={item.loyalty.ngoColor}
-					label="Loyalty progress"
-				/>
-			</div>
-		{/if}
-
-		{#if !item.owned}
-			<p class="mt-4 flex items-center gap-2 rounded-xl bg-cream px-3 py-2.5 text-sm text-mocha">
-				<Icon name="pin" size={18} />
-				<span>
-					It has its own spot in your cabin{#if balance >= item.price && !locked}
-						· you’ll have {glimmers(balance - item.price)} left{/if}
+		{#snippet badge()}
+			{#if item.loyalty}
+				<span
+					class="mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-extrabold text-white"
+					style:background={item.loyalty.ngoColor}
+				>
+					{item.loyalty.ngoName} exclusive
 				</span>
-			</p>
-		{/if}
-
-		{#if form?.error}<p class="mt-3 font-bold text-clay" role="alert">{form.error}</p>{/if}
-
-		<div class="mt-5 flex flex-col items-center gap-2">
+			{/if}
+		{/snippet}
+		{#snippet details()}
+			{#if item.loyalty}
+				<div class="mt-4 rounded-card bg-tile p-3">
+					<div class="mb-1.5 flex justify-between text-sm font-bold">
+						<span>
+							{item.loyalty.months} of {item.loyalty.required} months with {item.loyalty.ngoName}
+						</span>
+						{#if !locked}<span class="text-sage">Unlocked</span>{/if}
+					</div>
+					<ProgressBar
+						value={item.loyalty.ratio}
+						color={item.loyalty.ngoColor}
+						label="Loyalty progress"
+					/>
+				</div>
+			{/if}
+			{#if !item.owned}
+				<InfoLine icon="pin">
+					It has its own spot in your cabin{#if balance >= item.price && !locked}
+						&nbsp;· you’ll have {glimmers(balance - item.price)} left{/if}
+				</InfoLine>
+			{/if}
+			{#if form?.error}<p class="mt-3 font-bold text-clay" role="alert">{form.error}</p>{/if}
+		{/snippet}
+		{#snippet actions()}
 			{#if item.owned}
 				<Button href={resolve('/(app)/room')} variant="secondary" block>
 					<Icon name="check" size={18} /> Already in your cabin
@@ -122,6 +110,6 @@
 				</form>
 			{/if}
 			<Button href={resolve('/(app)/shop')} variant="ghost">Not now</Button>
-		</div>
-	</section>
+		{/snippet}
+	</ItemSheet>
 </main>

@@ -10,7 +10,7 @@ export default defineConfig({
 				// Pre-bundling kit would create a second copy of its classes (redirect(), fail(), …),
 				// breaking SvelteKit's instanceof checks in dev.
 				exclude: ['@sveltejs/kit'],
-				include: ['drizzle-orm', 'drizzle-orm/d1', 'drizzle-orm/sqlite-core']
+				include: ['drizzle-orm', 'drizzle-orm/d1', 'drizzle-orm/sqlite-core', 'stripe']
 			}
 		}
 	},

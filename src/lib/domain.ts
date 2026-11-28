@@ -161,3 +161,76 @@ export function pickOffers<T extends { id: string; available: boolean; loyalty: 
 
 /** UI name of the in-app currency (internally "tokens"): "1 glimmer", "12 glimmers". */
 export const glimmers = (n: number) => `${n} glimmer${n === 1 ? '' : 's'}`;
+
+// ---- Upgrades ----
+
+export const MAX_LEVEL = 3;
+/** Price factor of the upgrade to level 2 and level 3, relative to the item's price. */
+export const UPGRADE_FACTORS = [1.5, 2.5] as const;
+/** Build period in days after reaching level 1 (purchase) and level 2 before the next upgrade. */
+export const BUILD_DAYS = [3, 7] as const;
+
+/** Highest level an item can reach, given which upgrade layers exist. */
+export const maxLevel = (i: { layerUrl2?: string | null; layerUrl3?: string | null }) =>
+	!i.layerUrl2 ? 1 : !i.layerUrl3 ? 2 : 3;
+
+export const upgradeCost = (price: number, toLevel: 2 | 3) =>
+	Math.round(price * UPGRADE_FACTORS[toLevel - 2]);
+
+export type UpgradeState = {
+	level: number;
+	maxLevel: number;
+	/** null when fully upgraded. */
+	next: {
+		level: 2 | 3;
+		cost: number;
+		/** Virtual time (ms) when the build period ends. */
+		readyAt: number;
+		ready: boolean;
+		/** Whole days left in the build period (0 when ready). */
+		daysLeft: number;
+		/** Length of the build period in days. */
+		buildDays: number;
+		/** How far the build period has progressed, 0–1. */
+		progress: number;
+	} | null;
+};
+
+export function upgradeState(
+	o: { level: number; levelSince: number; price: number; maxLevel: number },
+	virtualNowMs: number
+): UpgradeState {
+	const level = Math.max(1, Math.min(o.level, o.maxLevel));
+	if (level >= o.maxLevel || level >= MAX_LEVEL) return { level, maxLevel: o.maxLevel, next: null };
+	const to = (level + 1) as 2 | 3;
+	const buildDays = BUILD_DAYS[level - 1];
+	const readyAt = o.levelSince + buildDays * DAY_MS;
+	const left = readyAt - virtualNowMs;
+	return {
+		level,
+		maxLevel: o.maxLevel,
+		next: {
+			level: to,
+			cost: upgradeCost(o.price, to),
+			readyAt,
+			ready: left <= 0,
+			daysLeft: left <= 0 ? 0 : Math.ceil(left / DAY_MS),
+			buildDays,
+			progress: Math.min(1, Math.max(0, 1 - left / (buildDays * DAY_MS)))
+		}
+	};
+}
+
+// ---- Progress display ----
+
+/**
+ * Maps real progress (0–1) to how full a progress bar looks: it never looks empty (small base
+ * value), moves quickly at first and slows down towards the end (ease-out), and only reaches 100 %
+ * when the process is really done.
+ */
+export function displayProgress(progress: number, base = 0.06, almost = 0.97): number {
+	const p = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+	if (p >= 1) return 1;
+	const eased = 1 - (1 - p) ** 2;
+	return Math.min(almost, base + (1 - base) * eased);
+}

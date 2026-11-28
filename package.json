@@ -25,7 +25,8 @@
 		"art": "node scripts/generate-demo-art.mjs static/cabin",
 		"types:check": "npm run types:clean && wrangler types --check --env-file .dev.vars.example",
 		"art:measure": "node scripts/measure-art.mjs static/cabin",
-		"types:clean": "node -e \"require('fs').rmSync('.svelte-kit/cloudflare',{recursive:true,force:true})\""
+		"types:clean": "node -e \"require('fs').rmSync('.svelte-kit/cloudflare',{recursive:true,force:true})\"",
+		"art:levels": "node scripts/generate-level-art.mjs static/cabin"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

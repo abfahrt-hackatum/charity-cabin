@@ -10,6 +10,7 @@
 		type Box,
 		type Layer
 	} from '#lib/cabin/canvas.js';
+	import UpgradeBadge from './UpgradeBadge.svelte';
 	import ZoomPan from './ZoomPan.svelte';
 
 	let {
@@ -17,7 +18,9 @@
 		zoomable = false,
 		highlight,
 		outline,
-		faded = []
+		faded = [],
+		onselect,
+		selected = null
 	}: {
 		/** Item layers to draw (any order; sorted by z). */
 		layers: Layer[];
@@ -29,7 +32,34 @@
 		outline?: Box | null;
 		/** Item ids drawn semi-transparent (NGO preview of the full catalog). */
 		faded?: string[];
+		/** Tap on an item (or on its upgrade badge); null when tapping empty space. */
+		onselect?: (id: string | null) => void;
+		/** Item whose sheet is open (for aria-expanded on its badge). */
+		selected?: string | null;
 	} = $props();
+
+	/** Items whose next upgrade is ready get an "arrow up" badge. */
+	const upgradable = $derived(layers.filter((l) => l.upgrade?.next?.ready));
+
+	// --- tap → item: topmost layer whose box contains the point and whose pixel there is opaque ---
+	const imgs: Record<string, HTMLImageElement> = $state({});
+	let probe: CanvasRenderingContext2D | null = null;
+
+	function opaqueAt(img: HTMLImageElement | undefined, x: number, y: number) {
+		if (!img?.complete || !img.naturalWidth) return true; // can't tell: trust the box
+		probe ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+		if (!probe) return true;
+		const f = img.naturalWidth / CANVAS;
+		probe.clearRect(0, 0, 1, 1);
+		probe.drawImage(img, x * f, y * f, Math.max(1, 4 * f), Math.max(1, 4 * f), 0, 0, 1, 1);
+		return probe.getImageData(0, 0, 1, 1).data[3] > 20;
+	}
+
+	function hit(x: number, y: number) {
+		const inside = (b: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+		const candidates = [...layers].sort((a, b) => b.z - a.z).filter((l) => inside(l.box));
+		return candidates.find((l) => opaqueAt(imgs[l.id], x, y)) ?? null;
+	}
 
 	const stack = $derived(
 		[
@@ -44,10 +74,11 @@
 </script>
 
 {#snippet scene()}
-	<div class="relative h-full w-full" role="img" aria-label={label}>
+	<div class="absolute inset-0" role="img" aria-label={label}>
 		<img src={ROOM_BASE_URL} alt="" class="absolute inset-0 h-full w-full" draggable="false" />
 		{#each stack as layer (layer.id)}
 			<img
+				bind:this={imgs[layer.id]}
 				src={layer.url}
 				alt=""
 				draggable="false"
@@ -66,10 +97,31 @@
 			></div>
 		{/if}
 	</div>
+	{#if onselect}
+		{#each upgradable as l, i (l.id)}
+			<button
+				type="button"
+				class="upgrade-badge absolute"
+				style:left="{((l.box.x + l.box.w / 2) / CANVAS) * 100}%"
+				style:top="{((l.box.y + l.box.h / 2) / CANVAS) * 100}%"
+				aria-label="Upgrade {l.name} to level {l.upgrade?.next?.level}"
+				title="Upgrade ready"
+				aria-expanded={selected === l.id}
+				onclick={() => onselect(l.id)}
+			>
+				<UpgradeBadge delay={(i * 0.9) % 2.8} />
+			</button>
+		{/each}
+	{/if}
 {/snippet}
 
 {#if zoomable}
-	<ZoomPan room={ROOM_BOX} initialZoom={1.4} focus={highlighted?.box}>
+	<ZoomPan
+		room={ROOM_BOX}
+		initialZoom={1.4}
+		focus={highlighted?.box}
+		ontap={onselect ? (x: number, y: number) => onselect(hit(x, y)?.id ?? null) : undefined}
+	>
 		{@render scene()}
 	</ZoomPan>
 {:else}
@@ -112,6 +164,15 @@
 		50% {
 			filter: drop-shadow(0 0 14px rgb(242 181 68 / 0.95)) brightness(1.08);
 		}
+	}
+	/* the badge keeps a constant on-screen size at any zoom */
+	.upgrade-badge {
+		display: block;
+		padding: 4px;
+		/* centred on the item, so it's clear which item it belongs to in a crowded room */
+		transform: translate(-50%, -50%) scale(calc(1 / var(--zoom, 1)));
+		transform-origin: 50% 50%;
+		-webkit-tap-highlight-color: transparent;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mascot,

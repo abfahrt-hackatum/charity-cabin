@@ -8,7 +8,15 @@ export const CANVAS = 2000;
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** One drawn item layer in the room. */
-export type Layer = { id: string; url: string; name: string; z: number; box: Box };
+export type Layer = {
+	id: string;
+	url: string;
+	name: string;
+	z: number;
+	box: Box;
+	/** Owned items in the user's room: level and next upgrade. */
+	upgrade?: import('#lib/domain.js').UpgradeState;
+};
 export type ItemKind = 'wall' | 'rug' | 'floor';
 export const ITEM_KINDS: { id: ItemKind; label: string }[] = [
 	{ id: 'wall', label: 'Hangs on the wall' },

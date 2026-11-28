@@ -30,6 +30,24 @@ You MUST use this tool whenever writing Svelte code before sending it to the use
 Generates a Svelte Playground link with the provided code.
 After completing the code, ask the user if they want a playground link. Only call this tool after user confirmation and NEVER if code was written to files in their project.
 
+## UI Principles (apply to every UI change)
+
+- **Work from UI/UX first principles.** Start from what the user is trying to do, the information
+  they need at that moment and the single next action. Keep one clear primary action per screen
+  or sheet, and make state visible (what it costs, what happens next, why something is disabled).
+- **Consistency:** the same kind of action uses the same pattern everywhere. Spending glimmers
+  (buying, upgrading) always uses the bottom sheet `ItemSheet` (title, price with `Glimmer`,
+  description, `InfoLine`, primary `Button`, "Not now"). Confirmations use `Toast`. Sub-pages use
+  `PageHeader`. Disabled buttons say why ("Need 12 glimmers more", "Ready in 3 days").
+- **Reuse before you build.** Check `src/lib/components/` first and extend an existing component
+  rather than creating a look-alike. If a pattern appears a second time, extract it into a
+  component and use it in both places.
+- **Progress bars never look empty.** Always use `ProgressBar`: it shows the real value through
+  `displayProgress` (small base value, eases out towards the end, only full when done) and still
+  reports the true value to assistive tech.
+- Follow `DESIGN_DOCUMENT.md` for visuals (colours, radii, fonts, press shadows, no emoji) and
+  respect `prefers-reduced-motion` for every animation.
+
 ---
 
 # Charity Cabin – Project Specification
@@ -77,6 +95,18 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
   "Buy and place"), then the app returns to the room, briefly highlights the new asset and shows a
   toast at the bottom.
 
+### Upgrades
+
+- Every asset has up to three levels. Upgrading costs glimmers and gets more expensive each level.
+- After buying or upgrading, an asset needs a build period before the next upgrade.
+- When the build period is over, a round cream badge with a sage plus appears on the centre of the asset (`UpgradeBadge`, colours from the design guide). It pops in, floats,
+  pulses a soft "ready" ring and squishes when tapped.
+- Tapping an asset (or its plus) in the room opens the same bottom sheet as buying: level, upgrade
+  price and "Upgrade" button, or a progress bar for the build period. Tapping the same asset or
+  plus again (or empty floor) closes it. After upgrading, the asset briefly glows and the same
+  toast as after a purchase confirms it.
+- Upgrades are purely cosmetic (new art per level).
+
 ### Navigation
 
 - No bottom navigation bar. On the room screen, Shop, Impact and Settings are floating round icons.
@@ -117,5 +147,6 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Navigation:** room has floating Shop / Impact / Settings icons; sub-pages are fullscreen with a round back button top left (`PageHeader`).
 - **NGOs:** use **real, recognizable NGOs**, at least one per cause (needed for the pitch). No political or religious organisations. Each NGO has a name, tagline, accent color and a square logo icon taken from its own website (`static/ngos/<id>.png|svg`, `ngo.logo_url`); the onboarding falls back to initials when there is no logo. Order within a cause via `ngo.sort` (the Amsterdam education NGOs come first).
 - **Onboarding:** four steps as in the onboarding mocks: causes grid (8 causes) → four matches to keep or drop → "Share your 100%" sliders that rebalance to 100 (`rebalance` in `src/lib/domain.ts`) → monthly amount → "Start donating".
-- **NGO backend:** NGO accounts manage their **news posts** and their own **exclusive loyalty assets** (name, description, price, required months, placement kind, layer order z, image uploads; the bounding box is measured from the uploaded layer in the browser).
+- **Upgrades:** levels 1–3, each with its own full-canvas layer at the same spot (`layer_url`, `layer_url_2`, `layer_url_3`; an item without level-2 art has no upgrades). Price of the upgrade to level 2 / 3: 1.5× / 2.5× the item price (rounded). Build period: 3 days after buying until level 2, then 7 days until level 3, measured on the user's virtual clock (the demo time machine skips it). `owned_item.level` / `level_since` store the state; `price_paid` sums purchase and upgrades. Rules in `upgradeState` (`src/lib/domain.ts`). The upgrade badge keeps a constant screen size at any zoom; taps hit the topmost item whose pixel under the finger is opaque.
+- **NGO backend:** NGO accounts manage their **news posts** and their own **exclusive loyalty assets** (name, description, price, required months, placement kind, layer order z, image uploads incl. optional level 2/3 layers; the bounding box is measured from the uploaded layer in the browser).
 - **Assets are swappable image layers:** each item is a full-canvas transparent PNG/SVG layer (same canvas size as the room base) plus an optional thumbnail (otherwise the layer is cropped to the item's bounding box); the room stacks layers by z. Final art is generated separately and dropped in later; the PoC uses simple demo SVGs. Art never lives in code. See `static/cabin/README.md`.

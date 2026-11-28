@@ -130,6 +130,9 @@ export const item = sqliteTable('item', {
 	parentId: text('parent_id'),
 	/** Full-canvas transparent layer (PNG/SVG), see static/cabin/README.md. */
 	layerUrl: text('layer_url').notNull(),
+	/** Upgrade art (levels 2 and 3), same canvas and spot. Missing = the item can't reach that level. */
+	layerUrl2: text('layer_url_2'),
+	layerUrl3: text('layer_url_3'),
 	/** Optional dedicated thumbnail; otherwise the layer is cropped to its box. */
 	thumbUrl: text('thumb_url'),
 	/** Set for NGO-exclusive loyalty items. */
@@ -149,7 +152,12 @@ export const ownedItem = sqliteTable(
 		itemId: text('item_id')
 			.notNull()
 			.references(() => item.id, { onDelete: 'cascade' }),
+		/** Total glimmers spent on this item: purchase plus upgrades. */
 		pricePaid: integer('price_paid').notNull(),
+		/** Upgrade level 1–3. */
+		level: integer('level').notNull().default(1),
+		/** When the current level was reached (user's virtual clock); starts the build period. */
+		levelSince: integer('level_since', { mode: 'timestamp_ms' }),
 		placed: integer('placed', { mode: 'boolean' }).notNull().default(true),
 		createdAt: createdAt()
 	},

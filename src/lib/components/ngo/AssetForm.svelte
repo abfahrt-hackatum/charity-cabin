@@ -24,6 +24,8 @@
 		boxW: number;
 		boxH: number;
 		layerUrl: string;
+		layerUrl2: string | null;
+		layerUrl3: string | null;
 		thumbUrl: string | null;
 		active: boolean;
 	};
@@ -39,9 +41,26 @@
 	} = $props();
 
 	let kind = $derived<ItemKind>(asset?.kind ?? 'floor');
-	let box = $derived<Box | null>(
+	const assetBox = $derived<Box | null>(
 		asset ? { x: asset.boxX, y: asset.boxY, w: asset.boxW, h: asset.boxH } : null
 	);
+	/** Boxes measured from layers picked in this form, by level. */
+	let measured = $state<Record<number, Box>>({});
+	/** Level-1 artwork (used for the suggested layer order and the preview outline). */
+	const baseBox = $derived(measured[1] ?? assetBox);
+	/** Stored box: covers every level, so highlights and thumbnails fit all of them. */
+	const box = $derived.by(() => {
+		const boxes = [measured[1] ?? assetBox, measured[2], measured[3]].filter((b): b is Box => !!b);
+		if (!boxes.length) return null;
+		const x = Math.min(...boxes.map((b) => b.x));
+		const y = Math.min(...boxes.map((b) => b.y));
+		return {
+			x,
+			y,
+			w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+			h: Math.max(...boxes.map((b) => b.y + b.h)) - y
+		};
+	});
 	let z = $derived(asset?.z ?? 10000);
 	let zTouched = $state(false);
 	let previewUrl = $state<string | null>(null);
@@ -64,7 +83,7 @@
 	const faded = $derived(catalog.map((l) => l.id).filter((id) => id !== asset?.id));
 
 	function suggest() {
-		if (box && !zTouched) z = suggestedZ(kind, box);
+		if (baseBox && !zTouched) z = suggestedZ(kind, baseBox);
 	}
 
 	/** Finds the bounding box of the non-transparent pixels, in canvas units. */
@@ -99,19 +118,22 @@
 		};
 	}
 
-	async function onLayer(e: Event & { currentTarget: HTMLInputElement }) {
+	async function onLayer(level: 1 | 2 | 3, e: Event & { currentTarget: HTMLInputElement }) {
 		const file = e.currentTarget.files?.[0];
 		layerProblem = null;
-		previewUrl = file ? URL.createObjectURL(file) : null;
-		if (!file) return;
-		const measured = await measure(file).catch(() => null);
-		if (!measured) {
+		if (level === 1) previewUrl = file ? URL.createObjectURL(file) : null;
+		if (!file) {
+			delete measured[level];
+			return;
+		}
+		const m = await measure(file).catch(() => null);
+		if (!m) {
 			layerProblem =
 				'The image looks empty – it needs visible artwork on a transparent background.';
 			return;
 		}
-		box = measured;
-		suggest();
+		measured[level] = m;
+		if (level === 1) suggest();
 	}
 </script>
 
@@ -129,7 +151,7 @@
 	}}
 >
 	<div class="overflow-hidden card p-1">
-		<Room {layers} {faded} outline={box} />
+		<Room {layers} {faded} outline={baseBox} />
 		<p class="px-3 pb-2 text-center text-xs text-mocha">
 			Preview: your reward at full colour, the rest of the shop faded. Overlapping is fine – the
 			layer order decides what is in front.
@@ -196,10 +218,38 @@
 			accept="image/png,image/svg+xml"
 			required={!asset}
 			class="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-tile file:px-4 file:py-2 file:font-bold"
-			onchange={onLayer}
+			onchange={(e) => onLayer(1, e)}
 		/>
 		{#if layerProblem}<p class="text-sm font-bold text-clay" role="alert">{layerProblem}</p>{/if}
 	</div>
+	<fieldset class="flex flex-col gap-2 rounded-card border-2 border-dashed border-line p-3">
+		<legend class="px-1 font-bold">
+			Upgrade levels <span class="font-normal text-mocha">(optional)</span>
+		</legend>
+		<p class="text-sm text-mocha">
+			Supporters can upgrade the item twice. Each level is its own layer at the same spot (e.g. the
+			item with extra details). Without these files the item has no upgrades.
+		</p>
+		{#each [2, 3] as const as level (level)}
+			{@const current = level === 2 ? asset?.layerUrl2 : asset?.layerUrl3}
+			<label class="flex flex-col gap-1 text-sm font-bold">
+				Level {level} layer {current ? '(upload to replace)' : ''}
+				<input
+					type="file"
+					name="layer{level}"
+					accept="image/png,image/svg+xml"
+					class="text-sm font-normal file:mr-3 file:rounded-full file:border-0 file:bg-tile file:px-4 file:py-2 file:font-bold"
+					onchange={(e) => onLayer(level, e)}
+				/>
+			</label>
+			{#if current}
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" name="removeLayer{level}" class="rounded" /> Remove level {level}
+					art
+				</label>
+			{/if}
+		{/each}
+	</fieldset>
 	{#if box}
 		<input type="hidden" name="boxX" value={box.x} />
 		<input type="hidden" name="boxY" value={box.y} />
@@ -232,13 +282,13 @@
 	<p class="-mt-2 text-sm text-mocha">
 		Higher numbers are drawn in front. The suggestion puts wall items behind rugs, rugs behind
 		furniture, and things closer to the viewer in front.
-		{#if box && zTouched}
+		{#if baseBox && zTouched}
 			<button
 				type="button"
 				class="font-bold text-clay"
 				onclick={() => ((zTouched = false), suggest())}
 			>
-				Use suggestion ({suggestedZ(kind, box)})
+				Use suggestion ({suggestedZ(kind, baseBox)})
 			</button>
 		{/if}
 	</p>

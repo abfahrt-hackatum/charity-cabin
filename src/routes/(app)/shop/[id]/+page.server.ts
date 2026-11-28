@@ -1,12 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getCatalog, getRoomLayers, getWallet } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
-import { glimmers } from '#lib/domain.js';
+import { glimmers, virtualNow } from '#lib/domain.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = locals.user!;
-	const [catalog, layers] = await Promise.all([getCatalog(user), getRoomLayers(user.id)]);
+	const [catalog, layers] = await Promise.all([getCatalog(user), getRoomLayers(user)]);
 	const item = catalog.find((i) => i.id === params.id);
 	if (!item) error(404, 'Item not found');
 	const parent = item.parentId ? catalog.find((i) => i.id === item.parentId) : undefined;
@@ -26,7 +26,12 @@ export const actions = {
 			return fail(400, { error: `You need ${glimmers(item.price - balance)} more.` });
 		await db
 			.insert(schema.ownedItem)
-			.values({ userId: user.id, itemId: item.id, pricePaid: item.price })
+			.values({
+				userId: user.id,
+				itemId: item.id,
+				pricePaid: item.price,
+				levelSince: new Date(virtualNow(user.timeOffsetDays))
+			})
 			.onConflictDoNothing();
 		redirect(303, `/room?placed=${encodeURIComponent(item.id)}`);
 	}

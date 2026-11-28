@@ -15,6 +15,13 @@
       "when": 1795857712827,
       "tag": "0002_spots",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795863549904,
+      "tag": "0005_upgrades",
+      "breakpoints": true
     }
   ]
 }

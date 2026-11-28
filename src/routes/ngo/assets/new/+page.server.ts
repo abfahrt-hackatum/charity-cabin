@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { checkLayer, parseAssetForm } from '#lib/server/assets.js';
+import { checkLayer, parseAssetForm, storeLevelLayers } from '#lib/server/assets.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { storeUpload } from '#lib/server/media.js';
 import { requireNgo } from '#lib/server/ngo.js';
@@ -28,8 +28,11 @@ export const actions = {
 			'image/webp'
 		]);
 		if (thumb && 'error' in thumb) return fail(400, { error: thumb.error });
+		const levels = await storeLevelLayers(data, ngoId);
+		if ('error' in levels) return fail(400, { error: levels.error });
 		await db.insert(schema.item).values({
 			...fields,
+			...levels,
 			ngoId,
 			layerUrl: layer.url,
 			thumbUrl: thumb?.url ?? null,
