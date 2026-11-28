@@ -96,6 +96,7 @@
 	const actions: { href: string; label: string; icon: IconName }[] = [
 		{ href: resolve('/(app)/shop'), label: 'Shop', icon: 'bag' },
 		{ href: resolve('/(app)/impact'), label: 'Impact', icon: 'heart' },
+		{ href: resolve('/(app)/share'), label: 'Share', icon: 'share' },
 		{ href: resolve('/(app)/settings'), label: 'Settings', icon: 'settings' }
 	];
 </script>
