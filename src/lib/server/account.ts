@@ -30,10 +30,11 @@ export function getAllocations(userId: string) {
 /**
  * Mock payments: makes sure there is one donation row per NGO for every donation month
  * that has started (by the user's virtual clock), using the current allocation.
+ * Stripe donors (with a Stripe customer) are skipped: their rows come from paid invoices.
  */
 export async function syncDonations(user: User) {
 	const c = userClock(user);
-	if (!c || user.monthlyAmount <= 0) return;
+	if (!c || user.monthlyAmount <= 0 || user.stripeCustomerId) return;
 	const [{ last }] = await db
 		.select({ last: max(schema.donation.monthIndex) })
 		.from(schema.donation)

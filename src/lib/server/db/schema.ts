@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 const id = () =>
 	text('id')
@@ -50,6 +57,9 @@ export const user = sqliteTable('user', {
 	timeOffsetDays: integer('time_offset_days').notNull().default(0),
 	/** Tokens moved from "accrued" into the wallet via the daily collect button. */
 	tokensCollected: integer('tokens_collected').notNull().default(0),
+	/** Stripe customer / subscription (null when payments are mocked or skipped). */
+	stripeCustomerId: text('stripe_customer_id'),
+	stripeSubscriptionId: text('stripe_subscription_id'),
 	createdAt: createdAt()
 });
 
@@ -88,9 +98,16 @@ export const donation = sqliteTable(
 		/** 1-based month of the subscription this donation belongs to. */
 		monthIndex: integer('month_index').notNull(),
 		amountCents: integer('amount_cents').notNull(),
+		/** Stripe invoice that paid this donation (null for mocked/skipped donations). */
+		stripeInvoiceId: text('stripe_invoice_id'),
 		createdAt: createdAt()
 	},
-	(t) => [index('donation_user_idx').on(t.userId), index('donation_ngo_idx').on(t.ngoId)]
+	(t) => [
+		index('donation_user_idx').on(t.userId),
+		index('donation_ngo_idx').on(t.ngoId),
+		// one row per NGO per invoice: makes webhook retries harmless
+		uniqueIndex('donation_invoice_ngo_idx').on(t.stripeInvoiceId, t.ngoId)
+	]
 );
 
 export const item = sqliteTable('item', {

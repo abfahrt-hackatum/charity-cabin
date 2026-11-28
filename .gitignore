@@ -15,6 +15,7 @@ Thumbs.db
 
 # Env
 .env
+.dev.vars
 .env.*
 !.env.example
 !.env.test

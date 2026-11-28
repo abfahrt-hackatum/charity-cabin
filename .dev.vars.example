@@ -1,0 +1,4 @@
+# Local secrets: copy this file to .dev.vars (git-ignored). All optional.
+# Without STRIPE_SECRET_KEY, payments are mocked. See README "Payments (Stripe)".
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=

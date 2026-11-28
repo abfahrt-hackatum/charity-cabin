@@ -23,8 +23,18 @@
 			"jurisdiction": "eu"
 		}
 	],
+	"vars": {
+		// "true": show "Skip payment" buttons even when Stripe is configured (demo/staging)
+		"PAYMENTS_SKIPPABLE": "true"
+	},
+	// STRIPE_SECRET_KEY is an optional secret (.dev.vars locally, `wrangler secret put` in prod).
+	// Without it payments are mocked. Types come from .dev.vars.example.
 	// Preview deployments (non-production branches) intentionally share production storage.
 	"previews": {
+		// vars are not inherited by previews
+		"vars": {
+			"PAYMENTS_SKIPPABLE": "true"
+		},
 		"d1_databases": [
 			{
 				"binding": "DB",

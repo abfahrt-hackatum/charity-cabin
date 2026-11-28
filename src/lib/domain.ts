@@ -35,7 +35,7 @@ export function splitDonation(
 	monthlyEuros: number,
 	allocations: { ngoId: string; percent: number }[]
 ): { ngoId: string; amountCents: number }[] {
-	const total = monthlyEuros * 100;
+	const total = Math.round(monthlyEuros * 100);
 	const active = allocations.filter((a) => a.percent > 0);
 	const sumPct = active.reduce((s, a) => s + a.percent, 0);
 	if (!active.length || sumPct <= 0 || total <= 0) return [];

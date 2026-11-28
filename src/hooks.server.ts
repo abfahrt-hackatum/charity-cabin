@@ -3,7 +3,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { syncDonations } from '#lib/server/account.js';
 import { SESSION_COOKIE, validateSession } from '#lib/server/auth.js';
 
-const PUBLIC = ['/login', '/register', '/media/', '/cabin/'];
+const PUBLIC = ['/login', '/register', '/media/', '/cabin/', '/payments/webhook'];
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const token = event.cookies.get(SESSION_COOKIE);
@@ -23,7 +23,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 			redirect(303, '/ngo');
 		if (user.role === 'donor') {
 			if (path.startsWith('/ngo')) redirect(303, '/room');
-			if (!user.subscriptionStart && !path.startsWith('/onboarding') && path !== '/logout')
+			if (
+				!user.subscriptionStart &&
+				!path.startsWith('/onboarding') &&
+				path !== '/payments/return' &&
+				path !== '/logout'
+			)
 				redirect(303, '/onboarding');
 		}
 	}

@@ -3,25 +3,35 @@ import { asc, eq, inArray } from 'drizzle-orm';
 import { normalisePercents, virtualNow } from '#lib/domain.js';
 import { syncDonations } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
+import { CHECKOUT_ORIGIN, paymentConfig, startCheckout } from '#lib/server/payments.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user?.subscriptionStart) redirect(303, '/room');
 	const [categories, ngos] = await Promise.all([
 		db.select().from(schema.category).orderBy(asc(schema.category.sort)),
 		db.select().from(schema.ngo).orderBy(asc(schema.ngo.sort), asc(schema.ngo.name))
 	]);
-	return { categories, ngos };
+	// ?payment=canceled|failed: back from Stripe Checkout without paying
+	return {
+		categories,
+		ngos,
+		payments: paymentConfig(),
+		paymentError: url.searchParams.has('payment')
+	};
 };
 
 export const actions = {
-	default: async ({ request, locals }) => {
+	default: async ({ request, locals, url }) => {
 		const user = locals.user;
 		if (!user) error(401);
 		const data = await request.formData();
 		const ngoIds = data.getAll('ngo').map(String);
 		const weights = data.getAll('weight').map(Number);
 		const amount = Math.round(Number(data.get('amount')));
+		const payments = paymentConfig();
+		const pay = payments.enabled && data.get('intent') !== 'skip';
+		if (!pay && !payments.skippable) return fail(400, { error: 'Payment cannot be skipped.' });
 
 		if (!ngoIds.length || ngoIds.length > 4 || ngoIds.length !== weights.length)
 			return fail(400, { error: 'Please choose up to four organisations.' });
@@ -40,7 +50,8 @@ export const actions = {
 		if (!allocations.length)
 			return fail(400, { error: 'Please give at least one organisation a share.' });
 
-		const start = new Date(virtualNow(user.timeOffsetDays));
+		// with Stripe, the gift starts once paid (see /payments/return)
+		const start = pay ? null : new Date(virtualNow(user.timeOffsetDays));
 		await db.batch([
 			db.delete(schema.allocation).where(eq(schema.allocation.userId, user.id)),
 			db.insert(schema.allocation).values(allocations),
@@ -49,6 +60,16 @@ export const actions = {
 				.set({ monthlyAmount: amount, subscriptionStart: start })
 				.where(eq(schema.user.id, user.id))
 		]);
+		if (pay) {
+			let checkoutUrl: string;
+			try {
+				checkoutUrl = await startCheckout({ user, amount, origin: url.origin, from: 'onboarding' });
+			} catch (e) {
+				console.error('Stripe checkout failed', e);
+				return fail(502, { error: 'Payment is unavailable right now. Please try again.' });
+			}
+			redirect(303, checkoutUrl, { external: [CHECKOUT_ORIGIN] });
+		}
 		await syncDonations({ ...user, monthlyAmount: amount, subscriptionStart: start });
 		redirect(303, '/room?welcome');
 	}

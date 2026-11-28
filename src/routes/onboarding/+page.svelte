@@ -141,6 +141,11 @@
 	{#if step === 0}
 		<h1 class="text-3xl">What do you care about?</h1>
 		<p class="mt-2 mb-6 text-mocha">Pick at least one cause. We’ll find four NGOs that match.</p>
+		{#if data.paymentError}
+			<p class="-mt-3 mb-6 font-bold text-clay" role="alert">
+				The payment did not go through. Nothing was charged, please try again.
+			</p>
+		{/if}
 		<div class="grid grid-cols-2 gap-3">
 			{#each data.categories as c (c.id)}
 				{@const on = causes.includes(c.id)}
@@ -306,7 +311,9 @@
 			<Button block onclick={() => (step = 3)}>Continue</Button>
 		{:else}
 			<p class="mb-3 text-center text-sm text-mocha">
-				{monthly} glimmers a month · demo, no real payment
+				{monthly} glimmers a month · {data.payments.enabled
+					? 'secure payment with Stripe'
+					: 'demo, no real payment'}
 			</p>
 			<form
 				method="POST"
@@ -324,8 +331,22 @@
 				{/each}
 				<input type="hidden" name="amount" value={monthly} />
 				<Button type="submit" block disabled={busy || monthly < 1 || monthly > 1000}>
-					Start donating
+					{data.payments.enabled ? 'Continue to payment' : 'Start donating'}
 				</Button>
+				{#if data.payments.enabled && data.payments.skippable}
+					<Button
+						type="submit"
+						name="intent"
+						value="skip"
+						variant="ghost"
+						size="sm"
+						block
+						class="mt-2"
+						disabled={busy || monthly < 1 || monthly > 1000}
+					>
+						Skip payment (demo)
+					</Button>
+				{/if}
 			</form>
 		{/if}
 	</footer>

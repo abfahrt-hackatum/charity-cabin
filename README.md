@@ -21,7 +21,7 @@ Demo accounts (password `cabin-demo`):
   `nabu@`, `drk@`, `welthungerhilfe@`, `save-the-children@`, `sos-kinderdoerfer@`, `amnesty@`,
   `tafel@`, `tierschutzbund@`, `vier-pfoten@`
 
-Donations are **mocked**. Use the "Demo time machine" in Settings to skip days or months and see
+Payments are **mocked** unless a Stripe key is configured (see [Payments](#payments-stripe)). Use the "Demo time machine" in Settings to skip days or months and see
 daily glimmers and loyalty unlocks.
 
 ## How it works
@@ -40,18 +40,60 @@ daily glimmers and loyalty unlocks.
 - **NGO studio** (`/ngo`): NGO accounts manage news posts and their loyalty rewards. Uploads go
   to R2 and are served from `/media/...`.
 
+## Payments (Stripe)
+
+The monthly gift is a Stripe subscription, paid via Stripe Checkout. Code:
+`src/lib/server/payments.ts`.
+
+- **No Stripe key: payments are mocked.** Nothing is charged and donations are simulated by the
+  demo clock, as before. Use this for staging.
+- **With a key:** onboarding and Settings open Stripe Checkout. Changing the amount in Settings
+  updates the subscription from the next month. Each paid invoice becomes one donation month
+  (webhook `invoice.paid`); cancelling ends the gift.
+- **Skip button:** while `PAYMENTS_SKIPPABLE` is `"true"` in `wrangler.jsonc`, donors can also
+  "Skip payment (demo)" and are then treated as mocked.
+
+### Try it locally (Stripe test mode, no real money)
+
+1. `cp .dev.vars.example .dev.vars` and paste your test key (`sk_test_...`, from
+   [Stripe → Developers → API keys](https://dashboard.stripe.com/test/apikeys)).
+2. Forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli) (keep it running) and
+   paste the printed `whsec_...` into `.dev.vars` as `STRIPE_WEBHOOK_SECRET`:
+   ```sh
+   stripe login
+   stripe listen --forward-to localhost:5173/payments/webhook \
+     --events checkout.session.completed,invoice.paid,customer.subscription.deleted
+   ```
+3. `npm run db:migrate:local && npm run dev`
+4. Register, finish onboarding and pay with `4242 4242 4242 4242` (any future date, any CVC). You
+   land in the room and Impact shows the first month.
+5. Optional checks:
+   - Change the amount in Settings: the subscription in the Stripe dashboard shows the new price.
+   - Next month's payment:
+     `stripe subscriptions update sub_... --billing-cycle-anchor now --proration-behavior none`
+     (Impact then shows two months).
+   - Cancel: `stripe subscriptions cancel sub_...` (Settings shows "No payment set up yet").
+   - Declined card: `4000 0000 0000 0002`.
+
+### Production
+
+1. `npx wrangler secret put STRIPE_SECRET_KEY`
+2. In Stripe → Developers → Webhooks, add `https://<your-domain>/payments/webhook` with the three
+   events above, then `npx wrangler secret put STRIPE_WEBHOOK_SECRET` with its signing secret.
+3. `npm run deploy`, and remove `PAYMENTS_SKIPPABLE` once payment must not be skippable.
+
 ## Scripts
 
-| Script                      | What                                                                   |
-| --------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`               | Dev server with local D1/R2 (stored in `.wrangler/state`)              |
-| `npm run check` / `lint`    | Types and lint                                                         |
-| `npm test`                  | Unit tests                                                             |
-| `npm run db:generate`       | Generate a migration after changing `src/lib/server/db/schema.ts`      |
-| `npm run db:migrate:local`  | Apply migrations locally                                               |
-| `npm run db:migrate:remote` | Apply migrations to the production D1 database                         |
-| `npm run deploy`            | Deploy and apply remote migrations                                     |
-| `npm run gen`               | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+| Script                      | What                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `npm run dev`               | Dev server with local D1/R2 (stored in `.wrangler/state`)                                     |
+| `npm run check` / `lint`    | Types and lint                                                                                |
+| `npm test`                  | Unit tests                                                                                    |
+| `npm run db:generate`       | Generate a migration after changing `src/lib/server/db/schema.ts`                             |
+| `npm run db:migrate:local`  | Apply migrations locally                                                                      |
+| `npm run db:migrate:remote` | Apply migrations to the production D1 database                                                |
+| `npm run deploy`            | Deploy and apply remote migrations                                                            |
+| `npm run gen`               | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` or `.dev.vars.example` |
 
 ## Deployment (Cloudflare Workers Builds)
 
