@@ -53,7 +53,11 @@
 <svelte:head><title>Share your cabin · Charity Cabin</title></svelte:head>
 
 <main class="flex min-h-dvh flex-col px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-	<PageHeader title="Share your cabin" back={resolve('/(app)/room')} />
+	<PageHeader
+		title="Share your cabin"
+		back={resolve('/(app)/impact')}
+		backLabel="Back to your impact"
+	/>
 	<p class="mt-2 text-mocha">Show your friends what your monthly giving has built so far.</p>
 
 	<div class="mt-5 flex flex-1 items-start justify-center">

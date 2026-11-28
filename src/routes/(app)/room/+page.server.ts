@@ -8,7 +8,6 @@ import {
 	walletForSpending
 } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
-import { paymentConfig } from '#lib/server/payments.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -16,8 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		getRoomLayers(locals.user!),
 		unreadNewsCount(locals.user!)
 	]);
-	// demo/staging: time controls right in the room (for the pitch)
-	return { layers, unreadNews, demo: paymentConfig().skippable };
+	return { layers, unreadNews };
 };
 
 export const actions = {

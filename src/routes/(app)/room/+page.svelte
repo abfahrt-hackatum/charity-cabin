@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import type { SubmitFunction } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -19,7 +18,7 @@
 	import Room from '#lib/components/Room.svelte';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 
 	let busy = $state(false);
 	let toast = $state<string | null>(null);
@@ -100,31 +99,9 @@
 		return () => clearTimeout(toastTimer);
 	});
 
-	/** Demo time machine (same action as in Settings): skip ahead and say what happened. */
-	let skipping = $state(false);
-	const skipAhead: SubmitFunction = () => {
-		skipping = true;
-		// the action lives on /settings: refresh this page's data instead of following it there
-		return async ({ result }) => {
-			await invalidateAll();
-			skipping = false;
-			if (result.type !== 'success') return;
-			const days = Number(result.data?.skipped ?? 0);
-			const unlocked = (result.data?.unlocked ?? []) as { name: string; ngoName: string }[];
-			const head = `Skipped ${days === 30 ? 'a month' : days === 1 ? 'a day' : `${days} days`}`;
-			showToast(
-				unlocked.length
-					? `${head} · ${unlocked[0].ngoName} exclusive unlocked: ${unlocked[0].name}! Find it in the shop.`
-					: `${head} · new glimmers are waiting`,
-				unlocked.length ? 6000 : 3500
-			);
-		};
-	};
-
 	const actions: { href: string; label: string; icon: IconName }[] = [
 		{ href: resolve('/(app)/shop'), label: 'Shop', icon: 'bag' },
 		{ href: resolve('/(app)/impact'), label: 'Impact', icon: 'heart' },
-		{ href: resolve('/(app)/share'), label: 'Share', icon: 'share' },
 		{ href: resolve('/(app)/settings'), label: 'Settings', icon: 'settings' }
 	];
 </script>
@@ -148,33 +125,6 @@
 			<img src="/cabin/logo.svg" alt="" class="h-7 w-7" />
 			<h1 class="text-xl">Charity Cabin</h1>
 		</div>
-		{#if data.demo}
-			<form
-				method="POST"
-				action="/settings?/time"
-				use:enhance={skipAhead}
-				class="pointer-events-auto absolute top-[calc(max(1rem,env(safe-area-inset-top))+3.25rem)] left-4 flex items-center gap-1 rounded-full border-2 border-dashed border-caramel bg-cream/85 p-1 backdrop-blur"
-				aria-label="Demo time machine"
-			>
-				<Icon name="forward" size={16} class="mx-1.5 text-mocha" />
-				<button
-					name="days"
-					value="1"
-					class="rounded-full px-2.5 py-1 text-xs font-bold text-cocoa hover:bg-tile disabled:opacity-50"
-					disabled={skipping}
-				>
-					+1 day
-				</button>
-				<button
-					name="days"
-					value="30"
-					class="rounded-full px-2.5 py-1 text-xs font-bold text-cocoa hover:bg-tile disabled:opacity-50"
-					disabled={skipping}
-				>
-					+1 month
-				</button>
-			</form>
-		{/if}
 		<div class="pointer-events-auto">
 			<GlimmerPill amount={data.wallet.balance} animated delay={FLIGHT_MS - 150} bind:ref={pill} />
 		</div>
@@ -188,11 +138,7 @@
 			{#each actions as a (a.href)}
 				{@const badge = a.label === 'Impact' ? data.unreadNews : 0}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-				<a
-					href={a.href}
-					class="group flex flex-col items-center gap-1"
-					aria-label={badge ? `${a.label} (${badge} new)` : a.label}
-				>
+				<a href={a.href} class="group" aria-label={badge ? `${a.label} (${badge} new)` : a.label}>
 					<span
 						class="relative grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition group-active:translate-y-[2px] group-active:shadow-none"
 					>
@@ -205,12 +151,6 @@
 								{badge > 9 ? '9+' : badge}
 							</span>
 						{/if}
-					</span>
-					<span
-						class="rounded-full bg-cream/85 px-2 text-xs font-bold text-cocoa backdrop-blur"
-						aria-hidden="true"
-					>
-						{a.label}
 					</span>
 				</a>
 			{/each}
@@ -253,13 +193,6 @@
 					{data.wallet.claimable}
 				</button>
 			</form>
-		{:else if !toast}
-			<p
-				class="flex items-center gap-2 rounded-full bg-cream/90 px-4 py-2 text-sm font-bold text-mocha backdrop-blur"
-			>
-				<Icon name="clock" size={16} />
-				{form?.collected ? 'All collected!' : 'New glimmers tomorrow'}
-			</p>
 		{/if}
 	</div>
 

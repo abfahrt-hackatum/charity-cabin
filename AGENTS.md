@@ -116,6 +116,7 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
 ### Navigation
 
 - No bottom navigation bar. On the room screen, Shop, Impact and Settings are floating round icons.
+- Share is a round icon in the top right of the Impact dashboard.
 - They open fullscreen pages with a back button in the top left.
 
 ### Donation & Impact Dashboard
@@ -154,8 +155,8 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Placement:** every item has its own fixed spot, defined by where its artwork is drawn on the canvas. Items never replace each other; everything a user owns is shown. Items may overlap and are stacked by an explicit per-item `z` (higher = in front). Suggested z: wall items `0 + bottom y`, rugs `5000 + bottom y`, standing items `10000 + bottom y`; an item resting on another one (`parent_id`) gets the parent's z + 1 and is only offered once the parent is owned. No "+" placeholders.
 - **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).
 - **Shop:** carousel of 5 offers per user: available items (not owned, loyalty-unlocked, parent owned), unlocked NGO exclusives first, then a stable per-user order (`pickOffers` in `src/lib/domain.ts`); if none of the 5 is affordable, the last slot goes to the next affordable item; buying refills from the same order. Spending uses `wallet.spendable` (balance + uncollected); `walletForSpending` collects first when needed. Buy → `/room?placed=<id>` → glow + auto-zoom on the item + toast.
-- **Demo:** where payments are skippable, the room shows a small "+1 day / +1 month" time machine (top left, same action as in Settings); a skip announces newly unlocked NGO exclusives in a toast. `npm run demo:reset` (or `demo:reset:remote`) puts `demo@charitycabin.app` into a pitch-ready state (€150/month, month 4, furnished room, 5-month exclusives unlock on the next "+1 month"); see `scripts/demo-reset.sql`.
-- **Navigation:** room has floating Shop / Impact / Share / Settings icons with small labels; sub-pages are fullscreen with a round back button top left (`PageHeader`).
+- **Demo:** where payments are skippable, Settings has a "+1 day / +1 month" time machine. `npm run demo:reset` (or `demo:reset:remote`) puts `demo@charitycabin.app` into a pitch-ready state (€150/month, month 4, furnished room, 5-month exclusives unlock on the next "+1 month"); see `scripts/demo-reset.sql`.
+- **Navigation:** room has floating Shop / Impact / Settings icons (no text labels); Share is a round icon in the Impact page header (`PageHeader` `action`) and `/share` goes back to Impact; sub-pages are fullscreen with a round back button top left (`PageHeader`).
 - **Sharing:** `/share` draws a 1080 × 1920 story card in the browser (`src/lib/cabin/shareCard.ts`, canvas): room snapshot on top, total donated, "regular giver since", months and NGOs below. Shared as a PNG via the Web Share API where supported, otherwise saved as a download. No public share links.
 - **NGOs:** use **real, recognizable NGOs**, at least one per cause (needed for the pitch). No political or religious organisations. Each NGO has a name, tagline, accent color and a square logo icon taken from its own website (`static/ngos/<id>.png|svg`, `ngo.logo_url`); the onboarding falls back to initials when there is no logo. Order within a cause via `ngo.sort` (the Amsterdam education NGOs come first).
 - **Onboarding:** four steps as in the onboarding mocks: causes grid (8 causes) → four matches to keep or drop → "Share your 100%" sliders that rebalance to 100 (`rebalance` in `src/lib/domain.ts`) → monthly amount → "Start donating".

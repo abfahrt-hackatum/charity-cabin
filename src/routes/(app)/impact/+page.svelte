@@ -73,7 +73,11 @@
 <svelte:head><title>Your impact · Charity Cabin</title></svelte:head>
 
 <main class="min-h-dvh px-5 pt-6 pb-10">
-	<PageHeader title="Your impact" back={resolve('/(app)/room')} />
+	<PageHeader
+		title="Your impact"
+		back={resolve('/(app)/room')}
+		action={{ href: resolve('/(app)/share'), label: 'Share your impact', icon: 'share' }}
+	/>
 
 	<!-- 1 · hero -->
 	<section class="mt-4 card p-5">
