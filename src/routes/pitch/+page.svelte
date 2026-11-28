@@ -17,7 +17,7 @@
 		type DeckState,
 		type PhoneContext
 	} from '#lib/pitch/deck.js';
-	import { leave } from '#lib/pitch/motion.js';
+	import { enter, leave } from '#lib/pitch/motion.js';
 	import End from '#lib/pitch/slides/End.svelte';
 	import Intro from '#lib/pitch/slides/Intro.svelte';
 	import LiveSteps from '#lib/pitch/slides/LiveSteps.svelte';
@@ -43,8 +43,12 @@
 	const current = $derived(SLIDES[slide]);
 
 	// ---- navigation ----
+	/** Direction of the last move (1 = forward), so slides arrive from the side we head to. */
+	let dir = $state<1 | -1>(1);
+
 	function go(delta: 1 | -1) {
 		hint = false;
+		dir = delta;
 		blank = false;
 		if (delta > 0) {
 			if (step < current.steps) step++;
@@ -62,7 +66,9 @@
 	}
 
 	function goto(index: number) {
-		slide = Math.max(0, Math.min(SLIDES.length - 1, index));
+		const next = Math.max(0, Math.min(SLIDES.length - 1, index));
+		dir = next < slide ? -1 : 1;
+		slide = next;
 		step = 0;
 	}
 
@@ -362,7 +368,7 @@
 <div class="deck" class:idle>
 	<div class="stage" style:transform="translate(-50%, -50%) scale({scale})">
 		{#key slide}
-			<div class="slide" out:leave>
+			<div class="slide" in:enter={{ dir }} out:leave={{ dir }}>
 				{#if current.id === 'intro'}
 					<Intro />
 				{:else if current.id === 'problem'}

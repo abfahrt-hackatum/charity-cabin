@@ -5,6 +5,9 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
 	import { untrack } from 'svelte';
+	import { backOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { scale } from 'svelte/transition';
 	import type { LiveItem, PhoneContext, PhoneMatch } from '../deck';
 	import { rise } from '../motion';
 
@@ -39,6 +42,8 @@
 		if (current > untrack(() => reached)) reached = current;
 	});
 	const active = $derived(Math.max(current, reached));
+	/** How far the rail between the step circles is filled (0 … 1). */
+	const progress = $derived(items.length > 1 ? Math.max(0, active) / (items.length - 1) : 0);
 </script>
 
 <div class="absolute top-[120px] left-[780px] w-[1000px]">
@@ -47,17 +52,33 @@
 	</p>
 	<h2 class="mt-6 text-[84px] leading-[1.05]" in:rise={{ delay: 330 }}>{headline}</h2>
 
-	<ol class="mt-12 flex flex-col gap-4">
+	<!-- a timeline: the rail fills up to the step the demo is on -->
+	<ol class="relative mt-12 flex flex-col gap-4" style:--progress={progress}>
+		{#if items.length > 1}
+			<span class="rail" aria-hidden="true" in:rise={{ delay: 450 }}></span>
+			<span class="rail fill" aria-hidden="true"></span>
+		{/if}
 		{#each items as item, i (item.title)}
+			{@const done = active >= 0 && i < active}
 			<li
 				class="item"
 				class:active={i === active}
-				class:done={active >= 0 && i < active}
+				class:done
+				class:upcoming={active >= 0 && i > active}
 				in:rise={{ delay: 450 + i * 110 }}
 			>
 				<span class="num">
-					{#if active >= 0 && i < active}
-						<Icon name="check" size={34} stroke={3} />
+					{#if done}
+						<span
+							class="grid place-items-center"
+							in:scale={{
+								start: 0.3,
+								duration: prefersReducedMotion.current ? 0 : 420,
+								easing: backOut
+							}}
+						>
+							<Icon name="check" size={34} stroke={3} />
+						</span>
 					{:else}
 						{i + 1}
 					{/if}
@@ -126,10 +147,28 @@
 		transition:
 			background-color 300ms ease,
 			border-color 300ms ease,
-			transform 300ms ease,
+			transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1),
+			opacity 300ms ease,
 			color 300ms ease;
 	}
+	/* rail through the circle centres (item border 3 + padding 28 + half the 64 px circle) */
+	.rail {
+		position: absolute;
+		left: 61px;
+		top: 53px;
+		bottom: 53px;
+		width: 6px;
+		border-radius: 3px;
+		background: var(--color-tile);
+	}
+	.rail.fill {
+		background: var(--color-sage);
+		transform: scaleY(var(--progress));
+		transform-origin: top;
+		transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
 	.num {
+		position: relative;
 		display: grid;
 		flex-shrink: 0;
 		place-items: center;
@@ -156,6 +195,9 @@
 	.item.done {
 		color: var(--color-mocha);
 	}
+	.item.upcoming {
+		opacity: 0.55;
+	}
 	.item.done .num {
 		background: var(--color-sage);
 		color: white;
@@ -170,6 +212,9 @@
 		}
 		.item.active {
 			transform: none;
+		}
+		.rail.fill {
+			transition: none;
 		}
 	}
 </style>
