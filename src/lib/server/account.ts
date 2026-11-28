@@ -119,6 +119,15 @@ export type RoomLayer = {
 	box: Box;
 	/** Only for owned items in the user's room. */
 	upgrade?: UpgradeState;
+	/** For NGO loyalty items: where it comes from and what unlocked it. */
+	exclusive?: NgoExclusiveInfo;
+};
+
+export type NgoExclusiveInfo = {
+	ngoName: string;
+	color: string;
+	logoUrl: string | null;
+	requiredMonths: number;
 };
 
 /** Layer art for an item at a level (falls back to the highest available level below). */
@@ -146,10 +155,31 @@ export async function getCatalogLayers(): Promise<RoomLayer[]> {
 export async function getRoomLayers(user: User): Promise<RoomLayer[]> {
 	const owned = await getOwnedItems(user.id);
 	const now = virtualNow(user.timeOffsetDays);
+	const ngoIds = [...new Set(owned.map((o) => o.item.ngoId).filter((x): x is string => !!x))];
+	const ngos = ngoIds.length
+		? await db.select().from(schema.ngo).where(inArray(schema.ngo.id, ngoIds))
+		: [];
+	const ngoById = new Map(ngos.map((n) => [n.id, n]));
 	return owned
 		.filter((o) => o.placed)
-		.map((o) => ({
+		.map((o) => {
+			const ngo = o.item.ngoId ? ngoById.get(o.item.ngoId) : undefined;
+			return {
+				o,
+				exclusive:
+					ngo && o.item.requiredMonths
+						? {
+								ngoName: ngo.shortName,
+								color: ngo.color,
+								logoUrl: ngo.logoUrl,
+								requiredMonths: o.item.requiredMonths
+							}
+						: undefined
+			};
+		})
+		.map(({ o, exclusive }) => ({
 			...toLayer(o.item),
+			exclusive,
 			url: layerUrlFor(o.item, o.level),
 			upgrade: upgradeState(
 				{
@@ -193,6 +223,7 @@ export async function getCatalog(user: User) {
 								ngoId: item.ngoId,
 								ngoName: ngo?.shortName ?? '',
 								ngoColor: ngo?.color ?? '#8A6550',
+								ngoLogoUrl: ngo?.logoUrl ?? null,
 								supporting: supported.has(item.ngoId),
 								months: supportedMonths,
 								required: item.requiredMonths,

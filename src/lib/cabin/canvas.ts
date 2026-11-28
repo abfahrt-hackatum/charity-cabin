@@ -16,6 +16,8 @@ export type Layer = {
 	box: Box;
 	/** Owned items in the user's room: level and next upgrade. */
 	upgrade?: import('#lib/domain.js').UpgradeState;
+	/** NGO loyalty items: where it comes from and what unlocked it. */
+	exclusive?: { ngoName: string; color: string; logoUrl: string | null; requiredMonths: number };
 };
 export type ItemKind = 'wall' | 'rug' | 'floor';
 export const ITEM_KINDS: { id: ItemKind; label: string }[] = [

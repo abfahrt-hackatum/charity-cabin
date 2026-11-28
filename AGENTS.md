@@ -123,6 +123,9 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
 - Exclusive NGO-specific assets are unlocked after recurring donation milestones (e.g. 5, 10 or 12 months).
 - Progress bars visualize the remaining time until each milestone.
 - Unlocked assets can be purchased with tokens and placed in the cabin.
+- Exclusive assets always show where they come from: the NGO's logo and name and the giving time
+  that unlocks them (`NgoExclusive`), both in the purchase sheet (with progress) and in the
+  upgrade sheet of owned assets.
 
 ## 4. Objective
 

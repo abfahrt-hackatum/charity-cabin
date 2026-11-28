@@ -5,8 +5,8 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import InfoLine from '#lib/components/InfoLine.svelte';
 	import ItemSheet from '#lib/components/ItemSheet.svelte';
+	import NgoExclusive from '#lib/components/NgoExclusive.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import { itemBox } from '#lib/cabin/canvas.js';
 	import { glimmers } from '#lib/domain.js';
@@ -43,31 +43,15 @@
 		priceMuted={tooPricey}
 		description={item.description}
 	>
-		{#snippet badge()}
-			{#if item.loyalty}
-				<span
-					class="mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-extrabold text-white"
-					style:background={item.loyalty.ngoColor}
-				>
-					{item.loyalty.ngoName} exclusive
-				</span>
-			{/if}
-		{/snippet}
 		{#snippet details()}
 			{#if item.loyalty}
-				<div class="mt-4 rounded-card bg-tile p-3">
-					<div class="mb-1.5 flex justify-between text-sm font-bold">
-						<span>
-							{item.loyalty.months} of {item.loyalty.required} months with {item.loyalty.ngoName}
-						</span>
-						{#if !locked}<span class="text-sage">Unlocked</span>{/if}
-					</div>
-					<ProgressBar
-						value={item.loyalty.ratio}
-						color={item.loyalty.ngoColor}
-						label="Loyalty progress"
-					/>
-				</div>
+				<NgoExclusive
+					ngoName={item.loyalty.ngoName}
+					logoUrl={item.loyalty.ngoLogoUrl}
+					color={item.loyalty.ngoColor}
+					requiredMonths={item.loyalty.required}
+					months={item.loyalty.months}
+				/>
 			{/if}
 			{#if !item.owned}
 				<InfoLine icon="pin">

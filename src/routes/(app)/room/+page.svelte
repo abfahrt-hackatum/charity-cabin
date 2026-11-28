@@ -9,6 +9,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import InfoLine from '#lib/components/InfoLine.svelte';
 	import ItemSheet from '#lib/components/ItemSheet.svelte';
+	import NgoExclusive from '#lib/components/NgoExclusive.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import Glimmer from '#lib/components/Glimmer.svelte';
@@ -210,6 +211,14 @@
 				{/if}
 			{/snippet}
 			{#snippet details()}
+				{#if selected.exclusive}
+					<NgoExclusive
+						ngoName={selected.exclusive.ngoName}
+						logoUrl={selected.exclusive.logoUrl}
+						color={selected.exclusive.color}
+						requiredMonths={selected.exclusive.requiredMonths}
+					/>
+				{/if}
 				{#if next && !next.ready}
 					<!-- same box as the loyalty progress in the purchase sheet -->
 					<div class="mt-4 rounded-card bg-tile p-3">

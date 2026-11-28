@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
+	import NgoLogo from '#lib/components/NgoLogo.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
 	import { normalisePercents } from '#lib/domain.js';
@@ -75,11 +76,6 @@
 		step = 2;
 	}
 
-	function initials(name: string) {
-		const words = name.replace(/^the\s+/i, '').split(/\s+/);
-		return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
-	}
-
 	const euro = (v: number) =>
 		`€${v.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -92,20 +88,8 @@
 
 {#snippet logo(id: string)}
 	{@const ngo = ngoById.get(id)}
-	{#if ngo?.logoUrl}
-		<span
-			class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-line bg-white p-1.5"
-		>
-			<img src={ngo.logoUrl} alt="" class="h-full w-full object-contain" />
-		</span>
-	{:else if ngo}
-		<span
-			class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-heading text-lg font-semibold"
-			style:background="{ngo.color}22"
-			style:color={ngo.color}
-		>
-			{initials(ngo.shortName)}
-		</span>
+	{#if ngo}
+		<NgoLogo name={ngo.shortName} logoUrl={ngo.logoUrl} color={ngo.color} />
 	{/if}
 {/snippet}
 
