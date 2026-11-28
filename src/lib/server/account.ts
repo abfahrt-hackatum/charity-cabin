@@ -1,0 +1,188 @@
+import { asc, eq, inArray, max, sql, sum } from 'drizzle-orm';
+import {
+	clock,
+	earnedTokens,
+	loyaltyProgress,
+	pickOffers,
+	splitDonation,
+	virtualNow,
+	wallet,
+	type Clock
+} from '#lib/domain.js';
+import { db, schema } from './db';
+import type { Item, User } from './db/schema';
+import { itemBox, type Box } from '#lib/cabin/canvas.js';
+
+const MAX_MONTHS_PER_SYNC = 240;
+
+export function userClock(user: User): Clock | null {
+	if (!user.subscriptionStart) return null;
+	return clock(user.subscriptionStart.getTime(), virtualNow(user.timeOffsetDays));
+}
+
+export function getAllocations(userId: string) {
+	return db
+		.select({ ngoId: schema.allocation.ngoId, percent: schema.allocation.percent })
+		.from(schema.allocation)
+		.where(eq(schema.allocation.userId, userId));
+}
+
+/**
+ * Mock payments: makes sure there is one donation row per NGO for every donation month
+ * that has started (by the user's virtual clock), using the current allocation.
+ */
+export async function syncDonations(user: User) {
+	const c = userClock(user);
+	if (!c || user.monthlyAmount <= 0) return;
+	const [{ last }] = await db
+		.select({ last: max(schema.donation.monthIndex) })
+		.from(schema.donation)
+		.where(eq(schema.donation.userId, user.id));
+	const from = (last ?? 0) + 1;
+	if (from > c.currentMonth) return;
+	const parts = splitDonation(user.monthlyAmount, await getAllocations(user.id));
+	if (!parts.length) return;
+	const rows = [];
+	for (let m = from; m <= Math.min(c.currentMonth, from + MAX_MONTHS_PER_SYNC); m++) {
+		const createdAt = new Date(user.subscriptionStart!.getTime() + (m - 1) * 30 * 86_400_000);
+		for (const p of parts)
+			rows.push({
+				userId: user.id,
+				ngoId: p.ngoId,
+				monthIndex: m,
+				amountCents: p.amountCents,
+				createdAt
+			});
+	}
+	// D1 limits bound parameters per statement; insert in chunks
+	for (let i = 0; i < rows.length; i += 15)
+		await db.insert(schema.donation).values(rows.slice(i, i + 15));
+}
+
+export async function getWallet(user: User) {
+	const c = userClock(user);
+	const byMonth = await db
+		.select({
+			month: schema.donation.monthIndex,
+			cents: sum(schema.donation.amountCents).mapWith(Number)
+		})
+		.from(schema.donation)
+		.where(eq(schema.donation.userId, user.id))
+		.groupBy(schema.donation.monthIndex);
+	const [{ spent }] = await db
+		.select({ spent: sum(schema.ownedItem.pricePaid).mapWith(Number) })
+		.from(schema.ownedItem)
+		.where(eq(schema.ownedItem.userId, user.id));
+	const earned = c ? earnedTokens(new Map(byMonth.map((r) => [r.month, r.cents])), c) : 0;
+	return { earned, ...wallet({ earned, collected: user.tokensCollected, spent: spent ?? 0 }) };
+}
+
+/** Months supported per NGO (number of monthly donations made to it). */
+export async function monthsPerNgo(userId: string) {
+	const rows = await db
+		.select({
+			ngoId: schema.donation.ngoId,
+			months: sql<number>`count(*)`.mapWith(Number),
+			cents: sum(schema.donation.amountCents).mapWith(Number)
+		})
+		.from(schema.donation)
+		.where(eq(schema.donation.userId, userId))
+		.groupBy(schema.donation.ngoId);
+	return new Map(rows.map((r) => [r.ngoId, r]));
+}
+
+/** Room contents: placed items keyed by slot. */
+export async function getOwnedItems(userId: string) {
+	return db
+		.select({ item: schema.item, placed: schema.ownedItem.placed })
+		.from(schema.ownedItem)
+		.innerJoin(schema.item, eq(schema.ownedItem.itemId, schema.item.id))
+		.where(eq(schema.ownedItem.userId, userId))
+		.orderBy(asc(schema.ownedItem.createdAt));
+}
+
+export type RoomLayer = {
+	id: string;
+	url: string;
+	name: string;
+	z: number;
+	box: Box;
+};
+
+export const toLayer = (i: Item): RoomLayer => ({
+	id: i.id,
+	url: i.layerUrl,
+	name: i.name,
+	z: i.z,
+	box: itemBox(i)
+});
+
+/** All active catalog items as layers (NGO studio preview). */
+export async function getCatalogLayers(): Promise<RoomLayer[]> {
+	const items = await db.select().from(schema.item).where(eq(schema.item.active, true));
+	return items.map(toLayer);
+}
+
+/** Everything the donor owns, drawn in the room (sorted by the Room component). */
+export async function getRoomLayers(userId: string): Promise<RoomLayer[]> {
+	const owned = await getOwnedItems(userId);
+	return owned.filter((o) => o.placed).map((o) => toLayer(o.item));
+}
+
+/** Catalog with ownership, availability and loyalty state for a user. */
+export async function getCatalog(user: User) {
+	const [items, owned, months, allocs] = await Promise.all([
+		db
+			.select()
+			.from(schema.item)
+			.where(eq(schema.item.active, true))
+			.orderBy(asc(schema.item.sort), asc(schema.item.createdAt)),
+		getOwnedItems(user.id),
+		monthsPerNgo(user.id),
+		getAllocations(user.id)
+	]);
+	const ngoIds = [...new Set(items.map((i) => i.ngoId).filter((x): x is string => !!x))];
+	const ngos = ngoIds.length
+		? await db.select().from(schema.ngo).where(inArray(schema.ngo.id, ngoIds))
+		: [];
+	const ngoById = new Map(ngos.map((n) => [n.id, n]));
+	const ownedIds = new Set(owned.map((o) => o.item.id));
+	const supported = new Set(allocs.filter((a) => a.percent > 0).map((a) => a.ngoId));
+	return (
+		items
+			.map((item) => {
+				const ngo = item.ngoId ? ngoById.get(item.ngoId) : undefined;
+				const supportedMonths = item.ngoId ? (months.get(item.ngoId)?.months ?? 0) : 0;
+				const loyalty =
+					item.ngoId && item.requiredMonths
+						? {
+								ngoId: item.ngoId,
+								ngoName: ngo?.shortName ?? '',
+								ngoColor: ngo?.color ?? '#8A6550',
+								supporting: supported.has(item.ngoId),
+								months: supportedMonths,
+								required: item.requiredMonths,
+								...loyaltyProgress(supportedMonths, item.requiredMonths)
+							}
+						: null;
+				const owned = ownedIds.has(item.id);
+				const parentMissing = !!item.parentId && !ownedIds.has(item.parentId);
+				return {
+					...item,
+					owned,
+					/** Can be offered in the shop right now. */
+					available: !owned && !parentMissing && (!loyalty || loyalty.unlocked),
+					loyalty
+				};
+			})
+			// only exclusives of NGOs the user supports (now or in the past) or already owns
+			.filter((i) => !i.loyalty || i.loyalty.supporting || i.loyalty.months > 0 || i.owned)
+	);
+}
+
+export type CatalogItem = Awaited<ReturnType<typeof getCatalog>>[number];
+
+/** The donor's current shop offers (see pickOffers). */
+export async function getOffers(user: User) {
+	return pickOffers(await getCatalog(user), user.id);
+}

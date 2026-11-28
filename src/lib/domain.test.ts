@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+	DAY_MS,
+	clock,
+	earnedTokens,
+	loyaltyProgress,
+	normalisePercents,
+	pickOffers,
+	splitDonation,
+	wallet
+} from './domain';
+
+describe('clock', () => {
+	it('starts in month 1, day 0', () => {
+		expect(clock(0, 0)).toEqual({ elapsedDays: 0, currentMonth: 1, dayInMonth: 0 });
+	});
+	it('rolls over every 30 days', () => {
+		expect(clock(0, 30 * DAY_MS)).toEqual({ elapsedDays: 30, currentMonth: 2, dayInMonth: 0 });
+		expect(clock(0, 59 * DAY_MS + 5)).toEqual({ elapsedDays: 59, currentMonth: 2, dayInMonth: 29 });
+	});
+});
+
+describe('splitDonation', () => {
+	it('splits exactly', () => {
+		const parts = splitDonation(25, [
+			{ ngoId: 'a', percent: 40 },
+			{ ngoId: 'b', percent: 30 },
+			{ ngoId: 'c', percent: 30 }
+		]);
+		expect(parts).toEqual([
+			{ ngoId: 'a', amountCents: 1000 },
+			{ ngoId: 'b', amountCents: 750 },
+			{ ngoId: 'c', amountCents: 750 }
+		]);
+	});
+	it('keeps the total exact with odd splits', () => {
+		const parts = splitDonation(10, [
+			{ ngoId: 'a', percent: 33 },
+			{ ngoId: 'b', percent: 33 },
+			{ ngoId: 'c', percent: 33 }
+		]);
+		expect(parts.reduce((s, p) => s + p.amountCents, 0)).toBe(1000);
+	});
+	it('ignores zero allocations', () => {
+		expect(splitDonation(10, [{ ngoId: 'a', percent: 0 }])).toEqual([]);
+	});
+});
+
+describe('earnedTokens', () => {
+	const months = new Map([
+		[1, 3000],
+		[2, 3000]
+	]);
+	it('drips daily, first day immediately', () => {
+		expect(earnedTokens(new Map([[1, 3000]]), { currentMonth: 1, dayInMonth: 0 })).toBe(1);
+		expect(earnedTokens(new Map([[1, 3000]]), { currentMonth: 1, dayInMonth: 14 })).toBe(15);
+	});
+	it('counts completed months in full', () => {
+		expect(earnedTokens(months, { currentMonth: 2, dayInMonth: 9 })).toBe(40);
+		expect(earnedTokens(months, { currentMonth: 3, dayInMonth: 0 })).toBe(60);
+	});
+	it('equals the donation after a full month (1 € = 1 token)', () => {
+		expect(earnedTokens(new Map([[1, 2500]]), { currentMonth: 1, dayInMonth: 29 })).toBe(25);
+	});
+});
+
+describe('wallet', () => {
+	it('separates claimable and balance', () => {
+		expect(wallet({ earned: 50, collected: 30, spent: 10 })).toEqual({
+			claimable: 20,
+			balance: 20
+		});
+	});
+});
+
+describe('loyaltyProgress', () => {
+	it('reports progress and unlock', () => {
+		expect(loyaltyProgress(3, 5)).toEqual({ unlocked: false, remaining: 2, ratio: 0.6 });
+		expect(loyaltyProgress(6, 5)).toEqual({ unlocked: true, remaining: 0, ratio: 1 });
+	});
+});
+
+describe('normalisePercents', () => {
+	it('sums to 100', () => {
+		for (const v of [
+			[1, 1, 1],
+			[10, 20, 30, 40],
+			[0, 0, 0, 0],
+			[3, 0, 7]
+		]) {
+			expect(normalisePercents(v).reduce((s, x) => s + x, 0)).toBe(100);
+		}
+	});
+});
+
+describe('pickOffers', () => {
+	const items = Array.from({ length: 12 }, (_, i) => ({
+		id: `item-${i}`,
+		available: i !== 3,
+		loyalty: i === 7 || i === 9 ? {} : null
+	}));
+	it('offers five available items, exclusives first', () => {
+		const offers = pickOffers(items, 'user-a');
+		expect(offers).toHaveLength(5);
+		expect(
+			offers
+				.slice(0, 2)
+				.map((o) => o.id)
+				.sort()
+		).toEqual(['item-7', 'item-9']);
+		expect(offers.some((o) => o.id === 'item-3')).toBe(false);
+	});
+	it('refills with the next item and keeps the others when one is bought', () => {
+		const before = pickOffers(items, 'user-a');
+		const bought = before[2];
+		const after = pickOffers(
+			items.map((i) => (i.id === bought.id ? { ...i, available: false } : i)),
+			'user-a'
+		);
+		expect(after).toHaveLength(5);
+		for (const o of before.filter((o) => o !== bought)) expect(after).toContainEqual(o);
+		expect(after).not.toContainEqual(bought);
+	});
+	it('differs between users', () => {
+		const a = pickOffers(items, 'user-a').map((o) => o.id);
+		const b = pickOffers(items, 'user-b').map((o) => o.id);
+		expect(a.slice(2)).not.toEqual(b.slice(2));
+	});
+});

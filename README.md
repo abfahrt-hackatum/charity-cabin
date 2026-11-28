@@ -1,54 +1,60 @@
-# sv
+# Charity Cabin
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Gamified recurring donations: give monthly to real NGOs, collect daily tokens and decorate a cozy
+isometric cabin. Long-term supporters unlock exclusive NGO items. The full spec and design decisions
+are in [AGENTS.md](AGENTS.md), and the visual style is in [DESIGN_DOCUMENT.md](DESIGN_DOCUMENT.md).
 
-## Creating a project
+**Stack:** SvelteKit 3 (Svelte 5), Tailwind 4, Cloudflare Workers, D1 (Drizzle ORM) and R2.
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+## Getting started
 
 ```sh
-# recreate this project
-npx sv@1.7.1 create --template minimal --types ts --add prettier eslint tailwindcss="plugins:typography,forms" sveltekit-adapter="adapter:cloudflare+cfTarget:workers" ai-tools="ide:claude-code,cursor,vscode,gemini+delivery:plugin+tools:mcp,svelte-code-writer,svelte-core-bestpractices,svelte-file-editor+mcpSetup:remote+agentsMd:yes+optInSkills:none" --install npm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+npm install
+npm run db:migrate:local   # creates the local D1 database with seed data
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Demo accounts (password `cabin-demo`):
 
-To create a production version of your app:
+- Donor: `demo@charitycabin.app` (about 5 months of giving, some furniture)
+- NGO studio: `<ngo-id>@demo.charitycabin.app`, e.g. `wwf@`, `msf@`, `unicef@`, `greenpeace@`,
+  `nabu@`, `drk@`, `welthungerhilfe@`, `save-the-children@`, `sos-kinderdoerfer@`, `amnesty@`,
+  `tafel@`, `tierschutzbund@`, `vier-pfoten@`
 
-```sh
-npm run build
-```
+Donations are **mocked**. Use the "Demo time machine" in Settings to skip days or months and see
+daily tokens and loyalty unlocks.
 
-You can preview the production build with `npm run preview`.
+## How it works
+
+- **Tokens:** 1 € = 1 token. Each month's donation drips in over 30 days and is collected from
+  the room. Rules live in `src/lib/domain.ts` (unit tested).
+- **Donations:** when a donor's (virtual) month starts, one donation row per NGO is created from the
+  current allocation (`syncDonations` in `src/lib/server/account.ts`, run from `hooks.server.ts`).
+- **Loyalty:** an exclusive item unlocks once the donor has given to its NGO for `required_months`
+  months.
+- **Cabin:** a fullscreen, zoomable room (`Room.svelte`, `ZoomPan.svelte`, math in `src/lib/zoom.ts`).
+  Each item is a swappable full-canvas image layer with its own spot and a z order. See
+  [static/cabin/README.md](static/cabin/README.md).
+- **Shop:** a carousel with 5 offers per user (`pickOffers` in `src/lib/domain.ts`). Buying an
+  item returns to the room, which highlights the new item.
+- **NGO studio** (`/ngo`): NGO accounts manage news posts and their loyalty rewards. Uploads go
+  to R2 and are served from `/media/...`.
+
+## Scripts
+
+| Script                      | What                                                                   |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`               | Dev server with local D1/R2 (stored in `.wrangler/state`)              |
+| `npm run check` / `lint`    | Types and lint                                                         |
+| `npm test`                  | Unit tests                                                             |
+| `npm run db:generate`       | Generate a migration after changing `src/lib/server/db/schema.ts`      |
+| `npm run db:migrate:local`  | Apply migrations locally                                               |
+| `npm run db:migrate:remote` | Apply migrations to the production D1 database                         |
+| `npm run deploy`            | Deploy and apply remote migrations                                     |
+| `npm run gen`               | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
+
+## Deployment (Cloudflare Workers Builds)
+
+`wrangler.jsonc` declares the `DB` (D1) and `MEDIA` (R2) bindings without IDs, so Wrangler creates
+them on the first deploy. Set the deploy command to `npm run deploy` so migrations run on every
+deploy. To reset local data, delete `.wrangler/state` and run `npm run db:migrate:local`.

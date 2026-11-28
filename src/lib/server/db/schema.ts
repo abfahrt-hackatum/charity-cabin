@@ -1,0 +1,161 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+const id = () =>
+	text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID());
+const createdAt = () =>
+	integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.default(sql`(unixepoch() * 1000)`);
+
+export const category = sqliteTable('category', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	description: text('description').notNull(),
+	icon: text('icon').notNull(),
+	sort: integer('sort').notNull().default(0)
+});
+
+export const ngo = sqliteTable('ngo', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	shortName: text('short_name').notNull(),
+	categoryId: text('category_id')
+		.notNull()
+		.references(() => category.id),
+	tagline: text('tagline').notNull(),
+	description: text('description').notNull(),
+	website: text('website').notNull(),
+	color: text('color').notNull()
+});
+
+export const user = sqliteTable('user', {
+	id: id(),
+	email: text('email').notNull().unique(),
+	name: text('name').notNull(),
+	passwordHash: text('password_hash').notNull(),
+	role: text('role', { enum: ['donor', 'ngo'] })
+		.notNull()
+		.default('donor'),
+	/** For role 'ngo': the NGO this account manages. */
+	ngoId: text('ngo_id').references(() => ngo.id),
+	monthlyAmount: integer('monthly_amount').notNull().default(0), // whole euros
+	subscriptionStart: integer('subscription_start', { mode: 'timestamp_ms' }),
+	/** Demo clock: days added to "now" for this user. */
+	timeOffsetDays: integer('time_offset_days').notNull().default(0),
+	/** Tokens moved from "accrued" into the wallet via the daily collect button. */
+	tokensCollected: integer('tokens_collected').notNull().default(0),
+	createdAt: createdAt()
+});
+
+export const session = sqliteTable('session', {
+	id: text('id').primaryKey(), // sha-256 of the cookie token
+	userId: text('user_id')
+		.notNull()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+export const allocation = sqliteTable(
+	'allocation',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		ngoId: text('ngo_id')
+			.notNull()
+			.references(() => ngo.id),
+		percent: integer('percent').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.ngoId] })]
+);
+
+export const donation = sqliteTable(
+	'donation',
+	{
+		id: id(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		ngoId: text('ngo_id')
+			.notNull()
+			.references(() => ngo.id),
+		/** 1-based month of the subscription this donation belongs to. */
+		monthIndex: integer('month_index').notNull(),
+		amountCents: integer('amount_cents').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('donation_user_idx').on(t.userId), index('donation_ngo_idx').on(t.ngoId)]
+);
+
+export const item = sqliteTable('item', {
+	id: id(),
+	name: text('name').notNull(),
+	description: text('description').notNull(),
+	price: integer('price').notNull(),
+	/** 'wall' hangs on a wall, 'rug' lies flat on the floor, 'floor' stands on the floor. */
+	kind: text('kind', { enum: ['wall', 'rug', 'floor'] })
+		.notNull()
+		.default('floor'),
+	/** Layer order in the room: higher is drawn in front. */
+	z: integer('z').notNull().default(10000),
+	/** Bounding box of the artwork on the canvas (highlight, thumbnail crop). */
+	boxX: integer('box_x').notNull().default(0),
+	boxY: integer('box_y').notNull().default(0),
+	boxW: integer('box_w').notNull().default(2000),
+	boxH: integer('box_h').notNull().default(2000),
+	/** Item this one rests on (e.g. a record player on a table); offered only once the parent is owned. */
+	parentId: text('parent_id'),
+	/** Full-canvas transparent layer (PNG/SVG), see static/cabin/README.md. */
+	layerUrl: text('layer_url').notNull(),
+	/** Optional dedicated thumbnail; otherwise the layer is cropped to its box. */
+	thumbUrl: text('thumb_url'),
+	/** Set for NGO-exclusive loyalty items. */
+	ngoId: text('ngo_id').references(() => ngo.id),
+	requiredMonths: integer('required_months'),
+	active: integer('active', { mode: 'boolean' }).notNull().default(true),
+	sort: integer('sort').notNull().default(0),
+	createdAt: createdAt()
+});
+
+export const ownedItem = sqliteTable(
+	'owned_item',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		itemId: text('item_id')
+			.notNull()
+			.references(() => item.id, { onDelete: 'cascade' }),
+		pricePaid: integer('price_paid').notNull(),
+		placed: integer('placed', { mode: 'boolean' }).notNull().default(true),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.itemId] })]
+);
+
+export const newsPost = sqliteTable(
+	'news_post',
+	{
+		id: id(),
+		ngoId: text('ngo_id')
+			.notNull()
+			.references(() => ngo.id, { onDelete: 'cascade' }),
+		authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		body: text('body').notNull(),
+		imageUrl: text('image_url'),
+		createdAt: createdAt(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [index('news_ngo_idx').on(t.ngoId)]
+);
+
+export type User = typeof user.$inferSelect;
+export type Session = typeof session.$inferSelect;
+export type Ngo = typeof ngo.$inferSelect;
+export type Category = typeof category.$inferSelect;
+export type Item = typeof item.$inferSelect;
+export type NewsPost = typeof newsPost.$inferSelect;

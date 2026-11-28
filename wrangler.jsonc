@@ -8,6 +8,19 @@
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"
 	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "charity-cabin",
+			"migrations_dir": "drizzle"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "charity-cabin-media"
+		}
+	],
 	"workers_dev": true,
 	"preview_urls": true
 }

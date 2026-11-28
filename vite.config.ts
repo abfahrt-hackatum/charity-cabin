@@ -4,6 +4,16 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	environments: {
+		ssr: {
+			optimizeDeps: {
+				// Pre-bundling kit would create a second copy of its classes (redirect(), fail(), …),
+				// breaking SvelteKit's instanceof checks in dev.
+				exclude: ['@sveltejs/kit'],
+				include: ['drizzle-orm', 'drizzle-orm/d1', 'drizzle-orm/sqlite-core']
+			}
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

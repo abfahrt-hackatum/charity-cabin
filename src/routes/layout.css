@@ -1,3 +1,79 @@
 @import 'tailwindcss';
+@import '@fontsource/fredoka/500.css';
+@import '@fontsource/fredoka/600.css';
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+@theme {
+	--color-cream: #fff7ec;
+	--color-cocoa: #4a2f22;
+	--color-mocha: #8a6550;
+	--color-sand: #f5dfc2;
+	--color-sand-2: #f1d8b8;
+	--color-honey: #c68c5c;
+	--color-caramel: #c9a27c;
+	--color-caramel-light: #e6c49b;
+	--color-terracotta: #d96f4f;
+	--color-sage: #6fa38a;
+	--color-mustard: #f2b544;
+	--color-periwinkle: #7c8fc9;
+	--color-walnut: #8b5a36;
+	--color-clay: #c7603f;
+	--color-clay-dark: #9a4a2e;
+	--color-coin: #f2b544;
+	--color-coin-edge: #d48a1c;
+	--color-peach: #ffe3d3;
+	--color-card: #fffdf8;
+	--color-tile: #fbe9d4;
+	--color-line: #f0dcc4;
+
+	--font-heading: 'Fredoka', ui-rounded, system-ui, sans-serif;
+	--font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
+
+	--radius-card: 16px;
+	--radius-room: 28px;
+
+	--shadow-warm: 0 12px 32px -12px rgb(154 74 46 / 0.25);
+	--shadow-press: 0 5px 0 0 var(--color-clay-dark);
+}
+
+@layer base {
+	html {
+		background: var(--color-cream);
+		color: var(--color-cocoa);
+		font-family: var(--font-body);
+		-webkit-tap-highlight-color: transparent;
+	}
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-heading);
+		font-weight: 600;
+	}
+}
+
+@layer components {
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+	textarea,
+	select {
+		border-radius: 12px;
+		border-color: var(--color-line);
+		background: var(--color-card);
+	}
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']):focus,
+	textarea:focus,
+	select:focus {
+		--tw-ring-color: var(--color-clay);
+		border-color: var(--color-clay);
+	}
+}
+
+@utility card {
+	background: var(--color-card);
+	border: 2px solid var(--color-line);
+	border-radius: var(--radius-card);
+}

@@ -29,3 +29,90 @@ You MUST use this tool whenever writing Svelte code before sending it to the use
 
 Generates a Svelte Playground link with the provided code.
 After completing the code, ask the user if they want a playground link. Only call this tool after user confirmation and NEVER if code was written to files in their project.
+
+---
+
+# Charity Cabin – Project Specification
+
+## 1. Problem
+
+Charities often receive large spikes in donations following catastrophes or fundraising events. This creates uneven cash flow and difficulties spending funds within required time frames. Recurring donations enable better financial planning and sustainable long-term investments.
+
+## 2. Solution
+
+Charity Cabin is an app that gamifies recurring donations by allowing users to build and decorate their own virtual cozy cabin. It incentivizes long-term commitment to charities through daily rewards and exclusive unlockable assets.
+
+## 3. Core Features
+
+### Onboarding
+
+1. **Categories:** Users select causes they care about (e.g. environment, social, education).
+2. **NGO selection:** Four relevant NGOs are suggested. Users distribute their donations among them using sliders.
+3. **Monthly donation:** Users define their total monthly contribution.
+
+### Token System
+
+- 1 € donated = 1 token.
+- Tokens are distributed gradually throughout the month in daily increments.
+- Tokens serve as the in-app currency for purchasing decorative assets.
+
+### Charity Cabin
+
+- Each user has a customizable virtual cozy cabin.
+- Users can purchase and place assets such as beds, rugs, chairs and tables using tokens.
+- The cabin is the home screen: a large room that fills the screen and can be zoomed and panned
+  (pinch, scroll wheel, drag, double-tap).
+- Every asset has its own fixed spot in the room. Assets never replace each other, but they may
+  overlap (e.g. a record player standing on a table); a z value per asset decides what is in front.
+- Assets can only be bought in the shop. The room has no empty "+" placeholders.
+
+### Shop
+
+- The shop is a carousel: one asset is shown large in the middle; swipe to see the others. No
+  categories.
+- It offers five assets at a time (assets the user doesn't own yet; unlocked NGO exclusives first).
+  When one is bought, it is replaced by a new one.
+- Buying follows the reference mockup: preview the asset in the room (bottom sheet with price and
+  "Buy and place"), then the app returns to the room, briefly highlights the new asset and shows a
+  toast at the bottom.
+
+### Navigation
+
+- No bottom navigation bar. On the room screen, Shop, Impact and Settings are floating round icons.
+- They open fullscreen pages with a back button in the top left.
+
+### Donation & Impact Dashboard
+
+- Total donations and breakdown per NGO.
+- Number of months contributed to each NGO.
+- News and updates posted by NGOs to communicate the impact of donations.
+
+### Loyalty Rewards
+
+- Exclusive NGO-specific assets are unlocked after recurring donation milestones (e.g. 5, 10 or 12 months).
+- Progress bars visualize the remaining time until each milestone.
+- Unlocked assets can be purchased with tokens and placed in the cabin.
+
+## 4. Objective
+
+Transform one-time donors into long-term supporters by making recurring donations engaging, rewarding and transparent, while providing NGOs with predictable and sustainable income.
+
+## 5. Visual Design
+
+- The style of the app is similar to the app "Focus Friend".
+- Follow the guidelines in `DESIGN_DOCUMENT.md` and the reference mockup `design_example.jpeg` (room view, item preview with bottom sheet; its shop grid was replaced by the carousel).
+- Mobile-first: centered mobile column on the cream background; the room itself is fullscreen.
+
+## 6. Design Decisions
+
+- **Platform:** SvelteKit on Cloudflare Workers. Persistence in **Cloudflare D1** (binding `DB`, Drizzle ORM, migrations in `drizzle/`). Uploaded media in **R2** (binding `MEDIA`). After changing `wrangler.jsonc`, run `npm run gen` and commit `worker-configuration.d.ts` (the build runs `wrangler types --check`).
+- **Auth:** simple email/password auth (PBKDF2 via Web Crypto, session token in an httpOnly cookie, hashed in DB). Roles: `donor` and `ngo` (NGO accounts are linked to one NGO).
+- **Donations are mocked** (no real payments). Demo time controls ("skip day" / "skip month") shift a per-user virtual clock so token drips and loyalty milestones can be shown live in the pitch.
+- **Tokens:** 1 € = 1 token, dripped daily over a 30-day month. Accrued tokens are collected via a daily "collect" button (daily reward moment). Balance = collected − spent.
+- **Placement:** every item has its own fixed spot, defined by where its artwork is drawn on the canvas. Items never replace each other; everything a user owns is shown. Items may overlap and are stacked by an explicit per-item `z` (higher = in front). Suggested z: wall items `0 + bottom y`, rugs `5000 + bottom y`, standing items `10000 + bottom y`; an item resting on another one (`parent_id`) gets the parent's z + 1 and is only offered once the parent is owned. No "+" placeholders.
+- **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).
+- **Shop:** carousel of 5 offers per user: available items (not owned, loyalty-unlocked, parent owned), unlocked NGO exclusives first, then a stable per-user order (`pickOffers` in `src/lib/domain.ts`); buying refills from the same order. Buy → `/room?placed=<id>` → glow + auto-zoom on the item + toast.
+- **Navigation:** room has floating Shop / Impact / Settings icons; sub-pages are fullscreen with a round back button top left (`PageHeader`).
+- **NGOs:** use **real, recognizable NGOs** from different categories (needed for the pitch). Names, descriptions and accent colors only — no logos or trademark art.
+- **NGO backend:** NGO accounts manage their **news posts** and their own **exclusive loyalty assets** (name, description, price, required months, placement kind, layer order z, image uploads; the bounding box is measured from the uploaded layer in the browser).
+- **Assets are swappable image layers:** each item is a full-canvas transparent PNG/SVG layer (same canvas size as the room base) plus an optional thumbnail (otherwise the layer is cropped to the item's bounding box); the room stacks layers by z. Final art is generated separately and dropped in later; the PoC uses simple demo SVGs. Art never lives in code. See `static/cabin/README.md`.

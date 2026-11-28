@@ -8,6 +8,10 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<meta name="theme-color" content="#FFF7EC" />
+	<title>Charity Cabin</title>
 </svelte:head>
 
-{@render children()}
+<div class="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col">
+	{@render children()}
+</div>

@@ -1,0 +1,32 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { getCatalog, getRoomLayers, getWallet } from '#lib/server/account.js';
+import { db, schema } from '#lib/server/db/index.js';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, params }) => {
+	const user = locals.user!;
+	const [catalog, layers] = await Promise.all([getCatalog(user), getRoomLayers(user.id)]);
+	const item = catalog.find((i) => i.id === params.id);
+	if (!item) error(404, 'Item not found');
+	const parent = item.parentId ? catalog.find((i) => i.id === item.parentId) : undefined;
+	return { item, layers, parentName: parent?.name ?? null };
+};
+
+export const actions = {
+	buy: async ({ locals, params }) => {
+		const user = locals.user;
+		if (!user) error(401);
+		const item = (await getCatalog(user)).find((i) => i.id === params.id);
+		if (!item) error(404);
+		if (item.owned) return fail(400, { error: 'This is already in your cabin.' });
+		if (!item.available) return fail(400, { error: 'This item isn’t available yet.' });
+		const { balance } = await getWallet(user);
+		if (balance < item.price)
+			return fail(400, { error: `You need ${item.price - balance} more tokens.` });
+		await db
+			.insert(schema.ownedItem)
+			.values({ userId: user.id, itemId: item.id, pricePaid: item.price })
+			.onConflictDoNothing();
+		redirect(303, `/room?placed=${encodeURIComponent(item.id)}`);
+	}
+} satisfies Actions;
