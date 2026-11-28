@@ -48,7 +48,7 @@
 		Turn monthly giving into a cozy game.
 	</h2>
 	<p class="mt-5 text-[42px] font-bold text-mocha" in:rise={{ delay: 160 }}>
-		The money goes to real NGOs. You get a cabin that grows as you give.
+		The money goes to real NGOs. You get a cozy cabin that grows as you give.
 	</p>
 </div>
 

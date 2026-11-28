@@ -12,8 +12,8 @@
 	<img src="/cabin/logo.svg" alt="" class="mb-10 h-[120px] w-[120px]" in:rise />
 	<h1 class="text-[150px] leading-[0.95] tracking-tight" in:rise={{ delay: 120 }}>Charity Cabin</h1>
 	<p class="mt-10 text-[50px] leading-tight font-bold text-mocha" in:rise={{ delay: 260 }}>
-		Donate monthly to real charities.<br />Every euro builds your cozy cabin.<br />
-		<span class="text-clay">See the impact you create.</span>
+		Donate monthly to real charities.<br />Every euro extends your cabin.<br />
+		<span class="text-clay">See the impact you make.</span>
 	</p>
 </div>
 

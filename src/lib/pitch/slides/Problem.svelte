@@ -10,8 +10,8 @@
 	const HEADLINES = [
 		['A relief NGO needs a steady budget.', 'Donations fall short.'],
 		['Then an earthquake hits.', 'Donations skyrocket.'],
-		['Weeks later, the news moves on.', 'Donations drop even lower.'],
-		['Spikes can’t pay salaries.', 'NGOs need monthly donors.']
+		['Weeks later, the news moves on.', 'Donations drop even lower than before.'],
+		['Spikes can’t pay salaries. NGOs need', 'stable income to fund long term projects.']
 	];
 </script>
 

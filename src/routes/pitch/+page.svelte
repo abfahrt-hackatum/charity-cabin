@@ -406,12 +406,15 @@
 						kicker="Live demo, 4 months later"
 						headline="Your giving builds your cabin"
 						items={[
-							{ title: 'Collect the Glimmers you earned', match: { path: '/room' } },
+							{ title: 'Collect the Glimmers you received', match: { path: '/room' } },
 							{
 								title: 'Spend them on a cozier bed',
 								match: { path: '/room', sheet: ': upgrade' }
 							},
-							{ title: 'Unlock NGO exclusives by donating', match: { path: '/shop' } }
+							{
+								title: 'Unlock NGO exclusives by supporting them long-term.',
+								match: { path: '/shop' }
+							}
 						]}
 						footer="The longer you give, the cozier your cabin gets."
 					/>
