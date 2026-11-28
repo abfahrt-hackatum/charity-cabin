@@ -137,6 +137,23 @@ describe('pickOffers', () => {
 		expect(offers.some((o) => o.id === 'item-11')).toBe(true);
 		expect(pickOffers(priced, 'user-a', 5, 100)).toEqual(pickOffers(priced, 'user-a'));
 	});
+	it('puts fireplace, bed, table and record player right after the exclusives', () => {
+		const withKey = [
+			...items,
+			...['record-player', 'table', 'bed', 'fireplace'].map((id) => ({
+				id,
+				available: true,
+				loyalty: null
+			}))
+		];
+		const offers = pickOffers(withKey, 'user-a').map((o) => o.id);
+		expect(offers.slice(2)).toEqual(['fireplace', 'bed', 'table']);
+		expect(
+			pickOffers(withKey, 'user-a', 7)
+				.map((o) => o.id)
+				.slice(2, 6)
+		).toEqual(['fireplace', 'bed', 'table', 'record-player']);
+	});
 	it('differs between users', () => {
 		const a = pickOffers(items, 'user-a').map((o) => o.id);
 		const b = pickOffers(items, 'user-b').map((o) => o.id);

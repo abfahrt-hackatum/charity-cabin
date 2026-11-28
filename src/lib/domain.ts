@@ -143,10 +143,21 @@ export function hash(str: string): number {
 	return h >>> 0;
 }
 
+/** Items the shop offers right after unlocked NGO exclusives, in this order. */
+export const SHOP_PRIORITY = ['fireplace', 'bed', 'table', 'record-player'];
+
+/** Shop rank: unlocked exclusives (0), then SHOP_PRIORITY (1…), then everything else. */
+function offerRank(item: { id: string; loyalty: unknown }): number {
+	if (item.loyalty) return 0;
+	const p = SHOP_PRIORITY.indexOf(item.id);
+	return p < 0 ? SHOP_PRIORITY.length + 1 : p + 1;
+}
+
 /**
  * The shop shows OFFER_COUNT items at a time: available items (not owned, unlocked), unlocked
- * NGO exclusives first, then a stable per-user order. Buying an item removes it, so the next
- * item in the same order moves up and the other offers stay.
+ * NGO exclusives first, then the room's key pieces (SHOP_PRIORITY), then a stable per-user
+ * order. Buying an item removes it, so the next item in the same order moves up and the other
+ * offers stay.
  * With a `budget` (glimmers the user can spend), at least one offer is affordable whenever any
  * available item is: otherwise the last slot goes to the next affordable item in the same order.
  */
@@ -155,8 +166,8 @@ export function pickOffers<
 >(items: T[], userId: string, count = OFFER_COUNT, budget?: number): T[] {
 	const order = items
 		.filter((i) => i.available)
-		.map((i) => ({ i, exclusive: i.loyalty ? 0 : 1, h: hash(userId + ':' + i.id) }))
-		.sort((a, b) => a.exclusive - b.exclusive || a.h - b.h || a.i.id.localeCompare(b.i.id))
+		.map((i) => ({ i, rank: offerRank(i), h: hash(userId + ':' + i.id) }))
+		.sort((a, b) => a.rank - b.rank || a.h - b.h || a.i.id.localeCompare(b.i.id))
 		.map((x) => x.i);
 	const offers = order.slice(0, count);
 	const affordable = (i: T) => (i.price ?? Infinity) <= budget!;
