@@ -12,6 +12,8 @@
 		type Layer,
 		type RoomFx
 	} from '#lib/cabin/canvas.js';
+	import { tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from './Glimmer.svelte';
 	import UpgradeBadge from './UpgradeBadge.svelte';
 	import Vinyl from './Vinyl.svelte';
@@ -32,7 +34,7 @@
 		layers: Layer[];
 		/** Fullscreen pinch/drag zoom; otherwise a static view of the whole room. */
 		zoomable?: boolean;
-		/** Item id that gets a warm glow (and the zoomable view glides to it). */
+		/** Item id the zoomable view glides to (once its art is drawn). */
 		highlight?: string | null;
 		/** Box to outline (shop preview). */
 		outline?: Box | null;
@@ -49,16 +51,62 @@
 	} = $props();
 
 	// --- placement / upgrade animation ---
-	/** Wait for the camera to glide to the item (ZoomPan: 250 ms delay + 450 ms glide). */
-	const FX_DELAY = 650;
-	const fxLayer = $derived(fx ? (layers.find((l) => l.id === fx.id) ?? null) : null);
+	// Sequence: every layer decoded → the camera glides to the item → on landing (`play`) the
+	// item drops in / its old look bursts into the new one. Everything that moves is an
+	// item-sized copy (transform, opacity, cheap filters), so it stays smooth on a phone.
+	/** The running animation; `play` once the camera has landed. Cleared when it is over. */
+	let celebrate = $state<{ fx: RoomFx; box: Box; url: string; play: boolean } | null>(null);
+	/** Where the camera glides to (a fresh object each time, so ZoomPan always goes). */
+	let focusBox = $state<Box | null>(null);
+	/** Canvas px around the item inside its copy, so squash, glow and pop are not clipped. */
+	const PAD = 60;
 	const pct = (n: number) => `${(n / CANVAS) * 100}%`;
 	/** Squash & stretch around the item's foot, not the canvas centre. */
 	const footOf = (b: Box) => `${pct(b.x + b.w / 2)} ${pct(b.y + b.h)}`;
+	const frame = () => new Promise((r) => requestAnimationFrame(r));
+
+	$effect(() => {
+		const next = fx;
+		const id = next?.id ?? highlight;
+		if (!id) {
+			celebrate = null;
+			return;
+		}
+		const layer = untrack(() => layers.find((l) => l.id === id));
+		if (!layer) return;
+		let cancelled = false;
+		celebrate = next ? { fx: next, box: layer.box, url: layer.url, play: false } : null;
+		void (async () => {
+			await tick();
+			// all art (incl. new upgrade art and the copies) decoded, then two calm frames
+			const all = untrack(() => Object.values(imgs)).filter(Boolean);
+			await Promise.all(all.map((img) => img.decode().catch(() => {})));
+			await frame();
+			await frame();
+			if (cancelled) return;
+			if (zoomable) focusBox = { ...layer.box };
+			else land();
+		})();
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	function land() {
+		if (!celebrate) return;
+		celebrate = prefersReducedMotion.current ? null : { ...celebrate, play: true };
+	}
+
+	/** Places a full-canvas layer inside the item's padded box so it lines up with the room. */
+	function cropTo(b: Box) {
+		const w = b.w + 2 * PAD;
+		const h = b.h + 2 * PAD;
+		return `width:${(CANVAS / w) * 100}%;height:${(CANVAS / h) * 100}%;left:${(-(b.x - PAD) / w) * 100}%;top:${(-(b.y - PAD) / h) * 100}%`;
+	}
 	/** Sparkles: all around for an upgrade, a fountain upwards when an item lands. */
 	const sparks = $derived(
 		Array.from({ length: 10 }, (_, i) => {
-			const up = fx?.kind === 'place';
+			const up = celebrate?.fx.kind === 'place';
 			const a = up ? -165 + i * 16.5 + (i % 2) * 5 : i * 36 + (i % 3) * 9;
 			return { a, r: 58 + ((i * 37) % 46), size: 12 + ((i * 5) % 9), d: (i % 4) * 40 };
 		})
@@ -115,7 +163,6 @@
 			}
 		].sort((a, b) => a.z - b.z)
 	);
-	const highlighted = $derived(layers.find((l) => l.id === highlight) ?? null);
 	const label = $derived(
 		layers.length ? `Your cabin with ${layers.map((l) => l.name).join(', ')}` : 'Your empty cabin'
 	);
@@ -125,7 +172,7 @@
 	<div class="absolute inset-0" role="img" aria-label={label}>
 		<img src={ROOM_BASE_URL} alt="" class="absolute inset-0 h-full w-full" draggable="false" />
 		{#each stack as layer (layer.id)}
-			{@const fxHere = fx && layer.id === fx.id ? fx : null}
+			{@const fxHere = celebrate?.fx.id === layer.id ? celebrate : null}
 			<img
 				bind:this={imgs[layer.id]}
 				src={layer.url}
@@ -134,23 +181,52 @@
 				class={[
 					'pointer-events-none absolute inset-0 h-full w-full',
 					layer.mascot && 'mascot',
-					layer.id === highlight && 'glow',
-					fxHere && `fx-${fxHere.kind}`,
+					fxHere && 'invisible',
 					faded.includes(layer.id) && 'opacity-35'
 				]}
-				style:transform-origin={fxHere ? footOf(layer.box) : undefined}
-				style:--fx-delay={fxHere ? `${FX_DELAY}ms` : undefined}
 			/>
-			{#if fxHere?.kind === 'upgrade'}
-				<!-- the previous level's art charges up and bursts away on top of the new one -->
-				<img
-					src={fxHere.from}
-					alt=""
-					draggable="false"
-					class="fx-old pointer-events-none absolute inset-0 h-full w-full"
-					style:transform-origin={footOf(layer.box)}
-					style:--fx-delay="{FX_DELAY}ms"
-				/>
+			{#if fxHere}
+				{@const b = fxHere.box}
+				<!-- item-sized stand-in for the layer while it animates (the layer itself is hidden) -->
+				<div
+					class={[
+						'fx pointer-events-none absolute overflow-hidden',
+						`fx-${fxHere.fx.kind}`,
+						fxHere.play && 'play'
+					]}
+					style={boxStyle(b, PAD)}
+				>
+					{#if fxHere.fx.kind === 'upgrade'}
+						<!-- the previous level's art charges up and bursts away -->
+						<img
+							bind:this={imgs.__fxOld}
+							src={fxHere.fx.from}
+							alt=""
+							draggable="false"
+							class="old absolute max-w-none"
+							style={cropTo(b)}
+							style:transform-origin={footOf(b)}
+						/>
+					{/if}
+					<img
+						bind:this={imgs.__fxArt}
+						src={fxHere.url}
+						alt=""
+						draggable="false"
+						class="art absolute max-w-none"
+						style={cropTo(b)}
+						style:transform-origin={footOf(b)}
+					/>
+					<!-- warm glow: a pre-drawn shadow that only fades in and out -->
+					<img
+						src={fxHere.url}
+						alt=""
+						draggable="false"
+						class="halo absolute max-w-none"
+						style={cropTo(b)}
+						onanimationend={() => (celebrate = null)}
+					/>
+				</div>
 			{/if}
 			{#if layer.vinyl}
 				<!-- the vinyl lies on the record player's platter: a disc squashed into its ellipse -->
@@ -173,13 +249,13 @@
 			></div>
 		{/if}
 	</div>
-	{#if fx && fxLayer}
-		{@const b = fxLayer.box}
+	{#if celebrate?.play}
+		{@const fx = celebrate.fx}
+		{@const b = celebrate.box}
 		<div
 			class={['fx-burst pointer-events-none absolute', `fx-burst-${fx.kind}`]}
 			style:left={pct(b.x + b.w / 2)}
 			style:top={pct(fx.kind === 'place' ? b.y + b.h * 0.8 : b.y + b.h / 2)}
-			style:--fx-delay="{FX_DELAY}ms"
 			aria-hidden="true"
 		>
 			{#if fx.kind === 'upgrade'}
@@ -223,7 +299,8 @@
 	<ZoomPan
 		room={ROOM_BOX}
 		initialZoom={1.4}
-		focus={highlighted?.box}
+		focus={focusBox}
+		onfocused={land}
 		ontap={onselect ? (x: number, y: number) => onselect(hit(x, y)?.id ?? null) : undefined}
 	>
 		{@render scene()}
@@ -257,18 +334,6 @@
 			transform: translateY(-0.3%);
 		}
 	}
-	.glow {
-		animation: glow 1.1s ease-in-out 4;
-	}
-	@keyframes glow {
-		0%,
-		100% {
-			filter: drop-shadow(0 0 0 rgb(242 181 68 / 0));
-		}
-		50% {
-			filter: drop-shadow(0 0 14px rgb(242 181 68 / 0.95)) brightness(1.08);
-		}
-	}
 	/* the badge keeps a constant on-screen size at any zoom */
 	.upgrade-badge {
 		display: block;
@@ -276,19 +341,43 @@
 		/* centred on the item, so it's clear which item it belongs to in a crowded room */
 		transform: translate(-50%, -50%) scale(calc(1 / var(--zoom, 1)));
 		transform-origin: 50% 50%;
+		transition: opacity 250ms ease;
 		-webkit-tap-highlight-color: transparent;
+	}
+
+	/* --- the animating stand-in (see `celebrate`) --- */
+	.fx {
+		will-change: transform;
+		transform-origin: 50% 100%;
+	}
+	/* before the camera lands: a new item is not there yet, an upgraded one shows its old look */
+	.fx:not(.play) .art,
+	.halo {
+		opacity: 0;
+	}
+	.halo {
+		filter: drop-shadow(0 0 14px rgb(242 181 68 / 0.95)) brightness(1.08);
+	}
+	.play .halo {
+		animation: halo 1.1s ease-in-out var(--halo-at) 2;
+	}
+	@keyframes halo {
+		50% {
+			opacity: 1;
+		}
 	}
 
 	/* --- placement: the item drops in, lands with a squash, a puff of dust and sparkles --- */
 	.fx-place {
-		animation:
-			land 0.85s cubic-bezier(0.3, 0, 0.4, 1) var(--fx-delay) both,
-			glow 1.1s ease-in-out calc(var(--fx-delay) + 0.7s) 3;
+		--halo-at: 0.75s;
+	}
+	.fx-place.play {
+		animation: land 0.85s cubic-bezier(0.3, 0, 0.4, 1) both;
 	}
 	@keyframes land {
 		0% {
 			opacity: 0;
-			transform: translateY(-7%) scale(0.92, 1.06);
+			transform: translateY(-45%) scale(0.92, 1.06);
 		}
 		35% {
 			opacity: 1;
@@ -309,8 +398,11 @@
 	}
 
 	/* --- upgrade: old art wobbles and charges up, flashes away; new art pops in and settles --- */
-	.fx-old {
-		animation: charge 0.75s ease-in var(--fx-delay) both;
+	.fx-upgrade {
+		--halo-at: 1.45s;
+	}
+	.play .old {
+		animation: charge 0.75s ease-in both;
 	}
 	@keyframes charge {
 		0% {
@@ -339,10 +431,8 @@
 			filter: brightness(2.6) saturate(0.4);
 		}
 	}
-	.fx-upgrade {
-		animation:
-			reveal 0.95s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--fx-delay) + 0.6s) both,
-			glow 1.1s ease-in-out calc(var(--fx-delay) + 1.4s) 3;
+	.play .art {
+		animation: reveal 0.95s cubic-bezier(0.3, 0, 0.3, 1) 0.6s both;
 	}
 	@keyframes reveal {
 		0% {
@@ -383,10 +473,10 @@
 		top: 0;
 	}
 	.fx-burst-upgrade {
-		--burst: calc(var(--fx-delay) + 0.6s);
+		--burst: 0.6s;
 	}
 	.fx-burst-place {
-		--burst: calc(var(--fx-delay) + 0.36s);
+		--burst: 0.36s;
 	}
 	.ring {
 		width: 150px;
@@ -491,14 +581,15 @@
 		}
 	}
 
+	/* while the camera moves, badges step back (they'd jump to the target size otherwise) */
+	:global([data-gliding]) .upgrade-badge {
+		opacity: 0;
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.mascot,
-		.glow,
-		.fx-place,
-		.fx-upgrade {
+		.mascot {
 			animation: none;
 		}
-		.fx-old,
+		.fx,
 		.fx-burst {
 			display: none;
 		}

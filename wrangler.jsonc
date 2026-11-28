@@ -4,6 +4,9 @@
 	"compatibility_date": "2026-11-28",
 	"compatibility_flags": ["nodejs_als"],
 	"main": ".svelte-kit/cloudflare/_worker.js",
+	// run the worker next to the D1 database: a page makes several queries in a row, so this
+	// beats running it next to the visitor and crossing the ocean for every query
+	"placement": { "mode": "smart" },
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"

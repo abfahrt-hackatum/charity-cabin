@@ -7,6 +7,8 @@ import { CHECKOUT_ORIGIN, startCheckout } from '#lib/server/payments.js';
 import { paymentsFor } from '#lib/server/pitch.js';
 import type { Actions, PageServerLoad } from './$types';
 
+const MAX_NGOS = 12;
+
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user?.subscriptionStart) redirect(303, '/room');
 	const [categories, ngos] = await Promise.all([
@@ -26,6 +28,9 @@ export const actions = {
 	default: async ({ request, locals, url }) => {
 		const user = locals.user;
 		if (!user) error(401);
+		// already giving (e.g. a second tab, or the pitch phone switched accounts meanwhile):
+		// never overwrite a running gift from a stale onboarding screen
+		if (user.subscriptionStart) redirect(303, '/room');
 		const data = await request.formData();
 		const ngoIds = data.getAll('ngo').map(String);
 		const weights = data.getAll('weight').map(Number);
@@ -34,8 +39,9 @@ export const actions = {
 		const pay = payments.enabled && data.get('intent') !== 'skip';
 		if (!pay && !payments.skippable) return fail(400, { error: 'Payment cannot be skipped.' });
 
-		if (!ngoIds.length || ngoIds.length > 4 || ngoIds.length !== weights.length)
-			return fail(400, { error: 'Please choose up to four organisations.' });
+		// four suggestions, plus any the donor added from "more for your causes"
+		if (!ngoIds.length || ngoIds.length > MAX_NGOS || ngoIds.length !== weights.length)
+			return fail(400, { error: `Please choose up to ${MAX_NGOS} organisations.` });
 		if (!Number.isFinite(amount) || amount < 1 || amount > 1000)
 			return fail(400, { error: 'Please choose a monthly amount between 1 € and 1000 €.' });
 		const known = await db

@@ -15,6 +15,7 @@
 		room,
 		initialZoom = 1,
 		focus,
+		onfocused,
 		ontap,
 		children
 	}: {
@@ -24,6 +25,8 @@
 		initialZoom?: number;
 		/** When set, the view glides to this box once (e.g. a newly bought item). */
 		focus?: Box | null;
+		/** Called when the glide to `focus` has landed (right away with reduced motion). */
+		onfocused?: () => void;
 		/** Single tap/click (not a drag or double-tap), in canvas coordinates. */
 		ontap?: (x: number, y: number) => void;
 		children: Snippet;
@@ -31,7 +34,9 @@
 
 	let vp = $state({ w: 0, h: 0 });
 	let view = $state<View>({ k: 0, x: 0, y: 0 });
-	let animate = $state(false);
+	/** Running glide: its duration in ms (0 = none). */
+	let animate = $state(0);
+	let glideTimer: ReturnType<typeof setTimeout> | undefined;
 	let focused: Box | null | undefined = null;
 
 	const minK = $derived(fitScale(room, vp));
@@ -52,13 +57,31 @@
 		focused = focus;
 		const target = untrack(() => clamp(focusBox(focus, vp, minK, maxK)));
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		setTimeout(() => glide(target, !reduce), 250);
+		// the caller waits until the room is drawn, so the glide starts on a quiet frame
+		glide(target, reduce ? 0 : FOCUS_MS, onfocused);
 	});
 
-	function glide(target: View, smooth = true) {
-		animate = smooth;
+	/** Double-tap / keys: quick. Gliding to a new item: slower, like a camera move. */
+	const TAP_MS = 450;
+	const FOCUS_MS = 1100;
+
+	let glideDone: (() => void) | undefined;
+
+	function glide(target: View, ms = TAP_MS, done?: () => void) {
+		stopGlide();
+		animate = ms;
 		view = target;
-		if (smooth) setTimeout(() => (animate = false), 450);
+		glideDone = done;
+		glideTimer = setTimeout(stopGlide, ms);
+	}
+
+	/** Ends a glide (also when a finger or the wheel takes over); its `done` still runs. */
+	function stopGlide() {
+		clearTimeout(glideTimer);
+		animate = 0;
+		const done = glideDone;
+		glideDone = undefined;
+		done?.();
 	}
 
 	// ---- pointer handling: drag to pan, pinch to zoom, double-tap to toggle zoom ----
@@ -82,7 +105,7 @@
 		el.setPointerCapture(e.pointerId);
 		pointers[e.pointerId] = local(e);
 		moved = false;
-		animate = false;
+		stopGlide();
 	}
 
 	function onpointermove(e: PointerEvent) {
@@ -131,7 +154,7 @@
 	function onwheel(e: WheelEvent) {
 		e.preventDefault();
 		const p = local(e);
-		animate = false;
+		stopGlide();
 		view = clamp(zoomAt(view, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), p.x, p.y));
 	}
 
@@ -173,6 +196,8 @@
 >
 	<div
 		class={['absolute top-0 left-0 origin-top-left will-change-transform', animate && 'glide']}
+		style:--glide-ms="{animate}ms"
+		data-gliding={animate ? '' : undefined}
 		style:width="{CANVAS}px"
 		style:height="{CANVAS}px"
 		style:transform="translate({view.x}px, {view.y}px) scale({view.k})"
@@ -184,8 +209,9 @@
 </div>
 
 <style>
+	/* ease in and out like a camera: no jolt when it starts, a long soft landing */
 	.glide {
-		transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+		transition: transform var(--glide-ms) cubic-bezier(0.45, 0, 0.15, 1);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.glide {

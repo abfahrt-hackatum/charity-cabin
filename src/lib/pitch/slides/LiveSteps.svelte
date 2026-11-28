@@ -78,22 +78,38 @@
 	.dot {
 		/* inline-block: the shared .kicker style sets the pill's display */
 		display: inline-block;
+		position: relative;
 		margin-right: 14px;
 		vertical-align: 0.1em;
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
 		background: var(--color-terracotta);
-		animation: live 1.6s ease-in-out infinite;
+		animation: beat 1.6s ease-in-out infinite;
 	}
-	@keyframes live {
+	/* the ripple only scales and fades (composited), no box-shadow repaint per frame */
+	.dot::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		background: rgb(217 111 79 / 0.45);
+		animation: ripple 1.6s ease-out infinite;
+	}
+	@keyframes beat {
 		50% {
-			box-shadow: 0 0 0 10px rgb(217 111 79 / 0);
 			transform: scale(0.85);
 		}
-		0%,
+	}
+	@keyframes ripple {
+		0% {
+			transform: scale(1);
+			opacity: 1;
+		}
+		70%,
 		100% {
-			box-shadow: 0 0 0 0 rgb(217 111 79 / 0.45);
+			transform: scale(2.25);
+			opacity: 0;
 		}
 	}
 	.item {
@@ -145,8 +161,12 @@
 		color: white;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.dot {
+		.dot,
+		.dot::after {
 			animation: none;
+		}
+		.dot::after {
+			display: none;
 		}
 		.item.active {
 			transform: none;

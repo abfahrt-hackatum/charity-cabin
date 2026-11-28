@@ -75,15 +75,16 @@ export async function syncDonations(user: User) {
 
 export async function getWallet(user: User) {
 	const c = userClock(user);
-	const byMonth = await db
-		.select({
-			month: schema.donation.monthIndex,
-			cents: sum(schema.donation.amountCents).mapWith(Number)
-		})
-		.from(schema.donation)
-		.where(eq(schema.donation.userId, user.id))
-		.groupBy(schema.donation.monthIndex);
-	const [[{ spentItems }], [{ spentVinyls }]] = await Promise.all([
+	// independent queries: one round trip to the database instead of three
+	const [byMonth, [{ spentItems }], [{ spentVinyls }]] = await Promise.all([
+		db
+			.select({
+				month: schema.donation.monthIndex,
+				cents: sum(schema.donation.amountCents).mapWith(Number)
+			})
+			.from(schema.donation)
+			.where(eq(schema.donation.userId, user.id))
+			.groupBy(schema.donation.monthIndex),
 		db
 			.select({ spentItems: sum(schema.ownedItem.pricePaid).mapWith(Number) })
 			.from(schema.ownedItem)

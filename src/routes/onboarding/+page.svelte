@@ -5,6 +5,7 @@
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
 	import Glimmer from '#lib/components/Glimmer.svelte';
+	import { MASCOT_URL, ROOM_BASE_URL } from '#lib/cabin/canvas.js';
 	import { MIN_WELCOME_GIFT, normalisePercents } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
@@ -97,7 +98,12 @@
 	}
 </script>
 
-<svelte:head><title>Set up your cabin · Charity Cabin</title></svelte:head>
+<svelte:head>
+	<title>Set up your cabin · Charity Cabin</title>
+	<!-- the cabin comes right after "Start donating": have its art ready -->
+	<link rel="prefetch" href={ROOM_BASE_URL} as="image" />
+	<link rel="prefetch" href={MASCOT_URL} as="image" />
+</svelte:head>
 
 {#snippet logo(id: string)}
 	{@const ngo = ngoById.get(id)}
@@ -325,7 +331,6 @@
 				{/each}
 			</ul>
 		</div>
-		{#if form?.error}<p class="mt-4 font-bold text-clay" role="alert">{form.error}</p>{/if}
 	{/if}
 
 	<footer class="sticky bottom-0 mt-auto bg-cream pt-6 pb-6">
@@ -361,11 +366,19 @@
 				use:enhance={() => {
 					busy = true;
 					return async ({ update }) => {
-						await update();
-						busy = false;
+						// never leave the button stuck on "busy", even if the next page fails to load
+						try {
+							await update();
+						} finally {
+							busy = false;
+						}
 					};
 				}}
 			>
+				<!-- next to the button, so it is seen even on a short screen -->
+				{#if form?.error}
+					<p class="mb-3 text-center font-bold text-clay" role="alert">{form.error}</p>
+				{/if}
 				{#each chosen as id, i (id)}
 					<input type="hidden" name="ngo" value={id} />
 					<input type="hidden" name="weight" value={shares[i]} />

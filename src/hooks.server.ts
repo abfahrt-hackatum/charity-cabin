@@ -34,5 +34,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 				redirect(303, '/onboarding');
 		}
 	}
-	return resolve(event);
+	return resolve(event, { preload });
 };
+
+/**
+ * Besides scripts and styles, preload the Latin font files (6 small woff2): text renders in the
+ * right font straight away instead of jumping when the fonts arrive. Other scripts (latin-ext,
+ * cyrillic, …) still load only when a page needs them.
+ */
+const preload = ({ type, path }: { type: 'js' | 'css' | 'font' | 'asset'; path: string }) =>
+	type === 'js' ||
+	type === 'css' ||
+	(type === 'font' &&
+		path.endsWith('.woff2') &&
+		path.includes('-latin-') &&
+		!path.includes('-ext-'));

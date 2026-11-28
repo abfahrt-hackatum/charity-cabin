@@ -192,12 +192,16 @@
 					busy = true;
 					from = collectButton?.getBoundingClientRect();
 					return async ({ update, result }) => {
-						await update();
-						busy = false;
+						// start the flight right away; the balance refreshes while the glimmers fly
 						const n = result.type === 'success' ? Number(result.data?.collected ?? 0) : 0;
 						if (n > 0) {
 							burst(n);
 							showToast(`+${glimmers(n)} collected`);
+						}
+						try {
+							await update();
+						} finally {
+							busy = false;
 						}
 					};
 				}}
@@ -328,8 +332,11 @@
 							upgrading = true;
 							upgradeError = null;
 							return async ({ update, result }) => {
-								await update();
-								upgrading = false;
+								try {
+									await update();
+								} finally {
+									upgrading = false;
+								}
 								const d =
 									result.type === 'success' || result.type === 'failure' ? result.data : undefined;
 								if (result.type === 'success' && typeof d?.upgraded === 'string') {
@@ -377,24 +384,34 @@
 </main>
 
 <style>
-	/* Soft golden halo: there are glimmers waiting. */
+	/* Soft golden halo: there are glimmers waiting. A ring that only scales and fades, so the
+	   pulse runs on the compositor instead of repainting a shadow every frame. */
 	.collect {
+		position: relative;
+	}
+	.collect::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: 0 0 0 8px rgb(242 181 68 / 0.35);
+		opacity: 0;
+		pointer-events: none;
 		animation: halo 2.4s ease-in-out infinite;
 	}
 	@keyframes halo {
 		0%,
 		100% {
-			box-shadow:
-				0 5px 0 0 var(--color-clay-dark),
-				0 0 0 0 rgb(242 181 68 / 0);
+			opacity: 0;
+			transform: scale(0.96);
 		}
 		50% {
-			box-shadow:
-				0 5px 0 0 var(--color-clay-dark),
-				0 0 0 8px rgb(242 181 68 / 0.35);
+			opacity: 1;
+			transform: scale(1);
 		}
 	}
-	.collect:active {
+	.collect:active::after,
+	.collect:disabled::after {
 		animation: none;
 	}
 	.flyer {
@@ -420,7 +437,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.collect {
+		.collect::after {
 			animation: none;
 		}
 	}

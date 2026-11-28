@@ -166,7 +166,17 @@
 			own && loadedWho !== null && loadedWho !== target.who
 				? (SLIDES[slide].phone.interlude ?? null)
 				: null;
-		// same signed-in demo account: just open the page; otherwise switch persona first
+		// same signed-in demo account and the app is up: navigate inside it (instant, no reload)
+		if (
+			target.who === loadedWho &&
+			target.who !== 'fresh' &&
+			!force &&
+			navigateInPhone(target.to, key)
+		) {
+			loadedKey = key;
+			return;
+		}
+		// otherwise open the page, switching persona first when needed
 		phoneSrc =
 			target.who === loadedWho && target.who !== 'fresh' && !force
 				? `${target.to}${target.to.includes('?') ? '&' : '?'}pitch=${++nonce}`
@@ -176,6 +186,25 @@
 		// until the new page has loaded, the old one must not drive the slide text
 		frameEl = undefined;
 		phone = { path: null, onboardingStep: null, section: null };
+	}
+
+	/** Asks the app in the phone to open `to` client-side (see routes/+layout.svelte). */
+	function navigateInPhone(to: string, key: string) {
+		try {
+			const view = frameEl?.contentWindow;
+			// only our own app listens (not e.g. Stripe Checkout)
+			if (!view || view.location.origin !== location.origin) return false;
+			const from = view.location.pathname;
+			view.postMessage({ type: 'pitch-goto', to }, location.origin);
+			// the app may not have been listening yet (still starting): then load the page instead
+			setTimeout(() => {
+				const path = new URL(to, location.origin).pathname;
+				if (loadedKey === key && from !== path && readPhone().path === from) syncPhone(true);
+			}, 2000);
+			return true;
+		} catch {
+			return false;
+		}
 	}
 
 	$effect(() => {
