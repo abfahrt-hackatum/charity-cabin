@@ -431,7 +431,7 @@
 			filter: brightness(2.6) saturate(0.4);
 		}
 	}
-	.play .art {
+	.fx-upgrade.play .art {
 		animation: reveal 0.95s cubic-bezier(0.3, 0, 0.3, 1) 0.6s both;
 	}
 	@keyframes reveal {

@@ -1,0 +1,7 @@
+# Static art and NGO logos: cache for a day, revalidate in the background for a week, so a
+# reload (or the pitch deck switching pages) never waits for them. Swapped art shows up within
+# a day, or right away after a hard reload.
+/cabin/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/ngos/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
