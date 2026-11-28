@@ -1,6 +1,6 @@
 # Charity Cabin
 
-Gamified recurring donations: give monthly to real NGOs, collect daily tokens and decorate a cozy
+Gamified recurring donations: give monthly to real NGOs, collect daily glimmers and decorate a cozy
 isometric cabin. Long-term supporters unlock exclusive NGO items. The full spec and design decisions
 are in [AGENTS.md](AGENTS.md), and the visual style is in [DESIGN_DOCUMENT.md](DESIGN_DOCUMENT.md).
 
@@ -22,11 +22,11 @@ Demo accounts (password `cabin-demo`):
   `tafel@`, `tierschutzbund@`, `vier-pfoten@`
 
 Donations are **mocked**. Use the "Demo time machine" in Settings to skip days or months and see
-daily tokens and loyalty unlocks.
+daily glimmers and loyalty unlocks.
 
 ## How it works
 
-- **Tokens:** 1 € = 1 token. Each month's donation drips in over 30 days and is collected from
+- **Glimmers** (the in-app currency, called tokens in code): 1 € = 1 glimmer. Each month's donation drips in over 30 days and is collected from
   the room. Rules live in `src/lib/domain.ts` (unit tested).
 - **Donations:** when a donor's (virtual) month starts, one donation row per NGO is created from the
   current allocation (`syncDonations` in `src/lib/server/account.ts`, run from `hooks.server.ts`).

@@ -2,8 +2,8 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import Carousel from '#lib/components/Carousel.svelte';
-	import Coin from '#lib/components/Coin.svelte';
-	import CoinPill from '#lib/components/CoinPill.svelte';
+	import Glimmer from '#lib/components/Glimmer.svelte';
+	import GlimmerPill from '#lib/components/GlimmerPill.svelte';
 	import ItemThumb from '#lib/components/ItemThumb.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { itemBox } from '#lib/cabin/canvas.js';
@@ -18,7 +18,7 @@
 
 <main class="flex min-h-dvh flex-col px-5 pt-6 pb-10">
 	<PageHeader title="Shop" back={resolve('/(app)/room')}>
-		{#snippet aside()}<CoinPill amount={balance} />{/snippet}
+		{#snippet aside()}<GlimmerPill amount={balance} />{/snippet}
 	</PageHeader>
 	<p class="mt-2 text-mocha">
 		Today’s picks for Mochi’s cabin. When you buy one, a new item takes its place.
@@ -59,8 +59,11 @@
 						</a>
 						<h2 class="mt-3 text-xl leading-tight">{item.name}</h2>
 						<p class="mt-0.5 line-clamp-2 min-h-[2.5em] text-sm text-mocha">{item.description}</p>
-						<p class="mt-2 flex items-center gap-1.5 font-bold">
-							<Coin size={18} />
+						<p
+							class="mt-2 flex items-center gap-1.5 font-bold"
+							class:text-mocha={item.price > balance}
+						>
+							<Glimmer size={20} muted={item.price > balance} />
 							{item.price}
 							{#if item.price > balance}
 								<span class="text-sm font-semibold text-mocha">

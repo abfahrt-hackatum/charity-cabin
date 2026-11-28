@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getCatalog, getRoomLayers, getWallet } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
+import { glimmers } from '#lib/domain.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -22,7 +23,7 @@ export const actions = {
 		if (!item.available) return fail(400, { error: 'This item isn’t available yet.' });
 		const { balance } = await getWallet(user);
 		if (balance < item.price)
-			return fail(400, { error: `You need ${item.price - balance} more tokens.` });
+			return fail(400, { error: `You need ${glimmers(item.price - balance)} more.` });
 		await db
 			.insert(schema.ownedItem)
 			.values({ userId: user.id, itemId: item.id, pricePaid: item.price })

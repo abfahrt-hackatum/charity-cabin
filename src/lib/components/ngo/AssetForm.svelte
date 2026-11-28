@@ -180,7 +180,7 @@
 					value={asset?.price ?? 30}
 					class="w-full"
 				/>
-				<span class="font-normal text-mocha">tokens</span>
+				<span class="font-normal text-mocha">glimmers</span>
 			</span>
 		</label>
 	</div>

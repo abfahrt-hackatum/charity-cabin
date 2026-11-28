@@ -50,8 +50,9 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
 2. **NGO selection:** Four relevant NGOs are suggested. Users distribute their donations among them using sliders.
 3. **Monthly donation:** Users define their total monthly contribution.
 
-### Token System
+### Token System ("Glimmers")
 
+- In the UI the tokens are called **Glimmers** (a cute golden sparkle icon, `Glimmer.svelte`); code and DB keep the name "tokens".
 - 1 € donated = 1 token.
 - Tokens are distributed gradually throughout the month in daily increments.
 - Tokens serve as the in-app currency for purchasing decorative assets.
@@ -108,7 +109,7 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Platform:** SvelteKit on Cloudflare Workers. Persistence in **Cloudflare D1** (binding `DB`, Drizzle ORM, migrations in `drizzle/`). Uploaded media in **R2** (binding `MEDIA`). After changing `wrangler.jsonc`, run `npm run gen` and commit `worker-configuration.d.ts` (the build runs `wrangler types --check`).
 - **Auth:** simple email/password auth (PBKDF2 via Web Crypto, session token in an httpOnly cookie, hashed in DB). Roles: `donor` and `ngo` (NGO accounts are linked to one NGO).
 - **Donations are mocked** (no real payments). Demo time controls ("skip day" / "skip month") shift a per-user virtual clock so token drips and loyalty milestones can be shown live in the pitch.
-- **Tokens:** 1 € = 1 token, dripped daily over a 30-day month. Accrued tokens are collected via a daily "collect" button (daily reward moment). Balance = collected − spent.
+- **Tokens:** 1 € = 1 token, dripped daily over a 30-day month. Accrued tokens are collected via a daily "collect" button (daily reward moment). Balance = collected − spent. Collected glimmers fly from the Collect button into the balance pill, which counts up; the room's balance glimmer breathes and twinkles (all off with prefers-reduced-motion).
 - **Placement:** every item has its own fixed spot, defined by where its artwork is drawn on the canvas. Items never replace each other; everything a user owns is shown. Items may overlap and are stacked by an explicit per-item `z` (higher = in front). Suggested z: wall items `0 + bottom y`, rugs `5000 + bottom y`, standing items `10000 + bottom y`; an item resting on another one (`parent_id`) gets the parent's z + 1 and is only offered once the parent is owned. No "+" placeholders.
 - **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).
 - **Shop:** carousel of 5 offers per user: available items (not owned, loyalty-unlocked, parent owned), unlocked NGO exclusives first, then a stable per-user order (`pickOffers` in `src/lib/domain.ts`); buying refills from the same order. Buy → `/room?placed=<id>` → glow + auto-zoom on the item + toast.

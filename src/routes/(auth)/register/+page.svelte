@@ -12,7 +12,7 @@
 
 <h1 class="text-3xl">Build your cabin</h1>
 <p class="mt-1 mb-6 text-mocha">
-	Give a little every month, collect tokens every day and make your cabin cozy.
+	Give a little every month, collect glimmers every day and make your cabin cozy.
 </p>
 
 <form

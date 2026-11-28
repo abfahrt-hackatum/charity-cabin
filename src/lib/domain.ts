@@ -158,3 +158,6 @@ export function pickOffers<T extends { id: string; available: boolean; loyalty: 
 		.slice(0, count)
 		.map((x) => x.i);
 }
+
+/** UI name of the in-app currency (internally "tokens"): "1 glimmer", "12 glimmers". */
+export const glimmers = (n: number) => `${n} glimmer${n === 1 ? '' : 's'}`;

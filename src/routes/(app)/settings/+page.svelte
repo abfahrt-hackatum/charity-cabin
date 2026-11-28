@@ -132,7 +132,7 @@
 	<section class="mt-5 rounded-card border-2 border-dashed border-caramel p-4">
 		<h2 class="flex items-center gap-2 text-xl"><Icon name="forward" /> Demo time machine</h2>
 		<p class="mt-1 text-sm text-mocha">
-			Donations are simulated. Jump ahead to see daily tokens and loyalty rewards.
+			Donations are simulated. Jump ahead to see daily glimmers and loyalty rewards.
 			{#if data.user.timeOffsetDays}<span class="font-bold">
 					You are {data.user.timeOffsetDays} days in the future.
 				</span>{/if}

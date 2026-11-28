@@ -2,12 +2,13 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
-	import Coin from '#lib/components/Coin.svelte';
+	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import { itemBox } from '#lib/cabin/canvas.js';
+	import { glimmers } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -21,6 +22,7 @@
 		{ id: item.id, url: item.layerUrl, name: item.name, z: item.z, box }
 	]);
 	const locked = $derived(!!item.loyalty && !item.loyalty.unlocked);
+	const tooPricey = $derived(!item.owned && balance < item.price);
 </script>
 
 <svelte:head><title>{item.name} · Shop · Charity Cabin</title></svelte:head>
@@ -49,8 +51,11 @@
 				{/if}
 				<h2 class="text-2xl">{item.name}</h2>
 			</div>
-			<span class="flex items-center gap-1.5 font-heading text-2xl font-semibold">
-				<Coin size={22} />
+			<span
+				class="flex items-center gap-1.5 font-heading text-2xl font-semibold"
+				class:text-mocha={tooPricey}
+			>
+				<Glimmer size={24} muted={tooPricey} />
 				{item.price}
 			</span>
 		</div>
@@ -77,7 +82,7 @@
 				<Icon name="pin" size={18} />
 				<span>
 					It has its own spot in your cabin{#if balance >= item.price && !locked}
-						· you’ll have {balance - item.price} tokens left{/if}
+						· you’ll have {glimmers(balance - item.price)} left{/if}
 				</span>
 			</p>
 		{/if}
@@ -99,7 +104,7 @@
 			{:else if !item.available && data.parentName}
 				<Button block disabled>Needs the {data.parentName} first</Button>
 			{:else if balance < item.price}
-				<Button block disabled>Need {item.price - balance} more tokens</Button>
+				<Button block disabled>Need {glimmers(item.price - balance)} more</Button>
 			{:else}
 				<form
 					method="POST"

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
-	import Coin from '#lib/components/Coin.svelte';
+	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ItemThumb from '#lib/components/ItemThumb.svelte';
 	import { itemBox } from '#lib/cabin/canvas.js';
@@ -43,7 +43,7 @@
 					{item.requiredMonths} months
 				</p>
 				<p class="flex items-center gap-1 text-sm text-mocha">
-					<Coin size={14} />
+					<Glimmer size={14} />
 					{item.price} · {item.owners} owned
 				</p>
 				{#if !item.active}<p class="mt-1 text-xs font-bold text-clay">Hidden from shop</p>{/if}

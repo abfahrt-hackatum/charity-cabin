@@ -29,7 +29,7 @@ export function parseAssetForm(data: FormData): AssetFields | { error: string } 
 		return { error: 'Please give the reward a name (max 40 characters).' };
 	if (!description || description.length > 200)
 		return { error: 'Please add a short description (max 200 characters).' };
-	if (!(price >= 1 && price <= 500)) return { error: 'Price must be between 1 and 500 tokens.' };
+	if (!(price >= 1 && price <= 500)) return { error: 'Price must be between 1 and 500 glimmers.' };
 	if (!(requiredMonths >= 1 && requiredMonths <= 36))
 		return { error: 'Unlock months must be between 1 and 36.' };
 	if (!isItemKind(kind)) return { error: 'Please choose where the item goes.' };

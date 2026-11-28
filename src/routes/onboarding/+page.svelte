@@ -306,7 +306,7 @@
 			<Button block onclick={() => (step = 3)}>Continue</Button>
 		{:else}
 			<p class="mb-3 text-center text-sm text-mocha">
-				{monthly} tokens a month · demo, no real payment
+				{monthly} glimmers a month · demo, no real payment
 			</p>
 			<form
 				method="POST"
