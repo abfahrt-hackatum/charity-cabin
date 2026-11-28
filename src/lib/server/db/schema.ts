@@ -116,7 +116,11 @@ export const donation = sqliteTable(
 		index('donation_user_idx').on(t.userId),
 		index('donation_ngo_idx').on(t.ngoId),
 		// one row per NGO per invoice: makes webhook retries harmless
-		uniqueIndex('donation_invoice_ngo_idx').on(t.stripeInvoiceId, t.ngoId)
+		uniqueIndex('donation_invoice_ngo_idx').on(t.stripeInvoiceId, t.ngoId),
+		// one simulated row per NGO per month: two requests syncing at once can't double it
+		uniqueIndex('donation_simulated_month_idx')
+			.on(t.userId, t.ngoId, t.monthIndex)
+			.where(sql`${t.stripeInvoiceId} is null`)
 	]
 );
 

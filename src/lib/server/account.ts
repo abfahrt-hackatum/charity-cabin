@@ -64,9 +64,13 @@ export async function syncDonations(user: User) {
 				createdAt
 			});
 	}
-	// D1 limits bound parameters per statement; insert in chunks
+	// D1 limits bound parameters per statement; insert in chunks. Another request may be syncing
+	// the same months right now (unique index): its rows win, ours are skipped.
 	for (let i = 0; i < rows.length; i += 15)
-		await db.insert(schema.donation).values(rows.slice(i, i + 15));
+		await db
+			.insert(schema.donation)
+			.values(rows.slice(i, i + 15))
+			.onConflictDoNothing();
 }
 
 export async function getWallet(user: User) {
