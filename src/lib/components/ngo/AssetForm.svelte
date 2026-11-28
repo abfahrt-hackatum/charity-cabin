@@ -3,12 +3,14 @@
 	import Button from '#lib/components/Button.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import {
-		CANVAS,
+		CANVAS_H,
+		CANVAS_W,
 		ITEM_KINDS,
 		suggestedZ,
 		type Box,
 		type ItemKind,
-		type Layer
+		type Layer,
+		type Sprite
 	} from '#lib/cabin/canvas.js';
 
 	type Asset = {
@@ -19,13 +21,7 @@
 		requiredMonths: number | null;
 		kind: ItemKind;
 		z: number;
-		boxX: number;
-		boxY: number;
-		boxW: number;
-		boxH: number;
-		layerUrl: string;
-		layerUrl2: string | null;
-		layerUrl3: string | null;
+		sprites: Sprite[];
 		thumbUrl: string | null;
 		active: boolean;
 	};
@@ -41,98 +37,104 @@
 	} = $props();
 
 	let kind = $derived<ItemKind>(asset?.kind ?? 'floor');
-	const assetBox = $derived<Box | null>(
-		asset ? { x: asset.boxX, y: asset.boxY, w: asset.boxW, h: asset.boxH } : null
+	/** Art picked in this form, by level: the cropped sprite (preview URL) and its placement. */
+	let picked = $state<Record<number, { url: string; box: Box }>>({});
+	const current = $derived(asset?.sprites.find((s) => s.level === 1));
+	/** Level-1 art (preview, outline and suggested layer order). */
+	const base = $derived(
+		picked[1] ??
+			(current
+				? { url: current.url, box: { x: current.x, y: current.y, w: current.w, h: current.h } }
+				: null)
 	);
-	/** Boxes measured from layers picked in this form, by level. */
-	let measured = $state<Record<number, Box>>({});
-	/** Level-1 artwork (used for the suggested layer order and the preview outline). */
-	const baseBox = $derived(measured[1] ?? assetBox);
-	/** Stored box: covers every level, so highlights and thumbnails fit all of them. */
-	const box = $derived.by(() => {
-		const boxes = [measured[1] ?? assetBox, measured[2], measured[3]].filter((b): b is Box => !!b);
-		if (!boxes.length) return null;
-		const x = Math.min(...boxes.map((b) => b.x));
-		const y = Math.min(...boxes.map((b) => b.y));
-		return {
-			x,
-			y,
-			w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
-			h: Math.max(...boxes.map((b) => b.y + b.h)) - y
-		};
-	});
 	let z = $derived(asset?.z ?? 10000);
 	let zTouched = $state(false);
-	let previewUrl = $state<string | null>(null);
 	let layerProblem = $state<string | null>(null);
 	let busy = $state(false);
 
 	$effect(() => {
-		const url = previewUrl;
-		return () => {
-			if (url) URL.revokeObjectURL(url);
-		};
+		const urls = Object.values(picked).map((p) => p.url);
+		return () => urls.forEach((u) => URL.revokeObjectURL(u));
 	});
 
-	const layerUrl = $derived(previewUrl ?? asset?.layerUrl ?? null);
 	const layers = $derived.by(() => {
 		const others = catalog.filter((l) => l.id !== asset?.id);
-		if (!layerUrl || !box) return others;
-		return [...others, { id: '__new', url: layerUrl, name: 'New reward', z, box }];
+		if (!base) return others;
+		return [...others, { id: '__new', name: 'New reward', z, ...base }];
 	});
 	const faded = $derived(catalog.map((l) => l.id).filter((id) => id !== asset?.id));
 
 	function suggest() {
-		if (baseBox && !zTouched) z = suggestedZ(kind, baseBox);
+		if (base && !zTouched) z = suggestedZ(kind, base.box);
 	}
 
-	/** Finds the bounding box of the non-transparent pixels, in canvas units. */
-	async function measure(file: File) {
+	/**
+	 * Crops a room layer (drawn on the whole room canvas) to its artwork: returns the sprite as a
+	 * PNG and its placement in canvas px. Uploads may be any size with the canvas' aspect ratio.
+	 */
+	async function crop(file: File) {
 		const img = new Image();
 		img.src = URL.createObjectURL(file);
-		await img.decode();
-		const size = 500;
-		const c = document.createElement('canvas');
-		c.width = c.height = size;
-		const ctx = c.getContext('2d', { willReadFrequently: true });
-		URL.revokeObjectURL(img.src);
-		if (!ctx) return null;
-		ctx.drawImage(img, 0, 0, size, size);
-		const { data } = ctx.getImageData(0, 0, size, size);
-		let [x0, y0, x1, y1] = [size, size, -1, -1];
-		for (let y = 0; y < size; y++)
-			for (let x = 0; x < size; x++)
-				if (data[(y * size + x) * 4 + 3] > 8) {
+		try {
+			await img.decode();
+		} finally {
+			URL.revokeObjectURL(img.src);
+		}
+		const ratio = img.naturalWidth / img.naturalHeight;
+		if (Math.abs(ratio / (CANVAS_W / CANVAS_H) - 1) > 0.02)
+			return {
+				problem: `The layer must have the room canvas’ size (${CANVAS_W} × ${CANVAS_H} px).`
+			};
+		// work in canvas px, whatever the upload's resolution
+		const full = document.createElement('canvas');
+		full.width = CANVAS_W;
+		full.height = CANVAS_H;
+		const ctx = full.getContext('2d', { willReadFrequently: true });
+		if (!ctx) return { problem: 'Your browser can’t read this image.' };
+		ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+		const { data } = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+		let [x0, y0, x1, y1] = [CANVAS_W, CANVAS_H, -1, -1];
+		for (let y = 0; y < CANVAS_H; y++)
+			for (let x = 0; x < CANVAS_W; x++)
+				if (data[(y * CANVAS_W + x) * 4 + 3] > 8) {
 					if (x < x0) x0 = x;
 					if (x > x1) x1 = x;
 					if (y < y0) y0 = y;
 					if (y > y1) y1 = y;
 				}
-		if (x1 < 0) return null;
-		const f = CANVAS / size;
-		return {
-			x: Math.floor(x0 * f),
-			y: Math.floor(y0 * f),
-			w: Math.ceil((x1 - x0 + 1) * f),
-			h: Math.ceil((y1 - y0 + 1) * f)
-		};
+		if (x1 < 0)
+			return {
+				problem: 'The image looks empty – it needs visible artwork on a transparent background.'
+			};
+		const box = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+		const out = document.createElement('canvas');
+		out.width = box.w;
+		out.height = box.h;
+		out.getContext('2d')?.drawImage(full, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+		const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
+		if (!blob) return { problem: 'Your browser can’t read this image.' };
+		return { box, sprite: new File([blob], 'sprite.png', { type: 'image/png' }) };
 	}
 
 	async function onLayer(level: 1 | 2 | 3, e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0];
+		const input = e.currentTarget;
+		const file = input.files?.[0];
 		layerProblem = null;
-		if (level === 1) previewUrl = file ? URL.createObjectURL(file) : null;
-		if (!file) {
-			delete measured[level];
+		delete picked[level];
+		if (!file) return;
+		const result = await crop(file).catch(() => ({
+			problem: 'Your browser can’t read this image.'
+		}));
+		if ('problem' in result) {
+			layerProblem = result.problem ?? null;
+			input.value = '';
 			return;
 		}
-		const m = await measure(file).catch(() => null);
-		if (!m) {
-			layerProblem =
-				'The image looks empty – it needs visible artwork on a transparent background.';
-			return;
-		}
-		measured[level] = m;
+		// upload the cropped sprite instead of the whole layer
+		const files = new DataTransfer();
+		files.items.add(result.sprite);
+		input.files = files.files;
+		picked[level] = { url: URL.createObjectURL(result.sprite), box: result.box };
 		if (level === 1) suggest();
 	}
 </script>
@@ -151,7 +153,7 @@
 	}}
 >
 	<div class="overflow-hidden card p-1">
-		<Room {layers} {faded} outline={baseBox} />
+		<Room {layers} {faded} outline={base?.box} />
 		<p class="px-3 pb-2 text-center text-xs text-mocha">
 			Preview: your reward at full colour, the rest of the shop faded. Overlapping is fine – the
 			layer order decides what is in front.
@@ -210,11 +212,12 @@
 	<div class="flex flex-col gap-1.5">
 		<span class="font-bold">Room layer {asset ? '(upload to replace)' : ''}</span>
 		<span class="text-sm text-mocha">
-			A transparent PNG or SVG, {CANVAS} × {CANVAS} px, with the item drawn at its own spot in the room.
+			A transparent PNG or SVG of the whole room canvas ({CANVAS_W} × {CANVAS_H} px) with the item drawn
+			at its own spot. Only the artwork is uploaded.
 		</span>
 		<input
 			type="file"
-			name="layer"
+			name="layer1"
 			accept="image/png,image/svg+xml"
 			required={!asset}
 			class="text-sm file:mr-3 file:rounded-full file:border-0 file:bg-tile file:px-4 file:py-2 file:font-bold"
@@ -227,13 +230,13 @@
 			Upgrade levels <span class="font-normal text-mocha">(optional)</span>
 		</legend>
 		<p class="text-sm text-mocha">
-			Supporters can upgrade the item twice. Each level is its own layer at the same spot (e.g. the
-			item with extra details). Without these files the item has no upgrades.
+			Supporters can upgrade the item twice. Each level is its own room layer (e.g. the item with
+			extra details; it may be bigger). Without these files the item has no upgrades.
 		</p>
 		{#each [2, 3] as const as level (level)}
-			{@const current = level === 2 ? asset?.layerUrl2 : asset?.layerUrl3}
+			{@const existing = asset?.sprites.some((sp) => sp.level === level)}
 			<label class="flex flex-col gap-1 text-sm font-bold">
-				Level {level} layer {current ? '(upload to replace)' : ''}
+				Level {level} layer {existing ? '(upload to replace)' : ''}
 				<input
 					type="file"
 					name="layer{level}"
@@ -242,7 +245,7 @@
 					onchange={(e) => onLayer(level, e)}
 				/>
 			</label>
-			{#if current}
+			{#if existing}
 				<label class="flex items-center gap-2 text-sm">
 					<input type="checkbox" name="removeLayer{level}" class="rounded" /> Remove level {level}
 					art
@@ -250,12 +253,12 @@
 			{/if}
 		{/each}
 	</fieldset>
-	{#if box}
-		<input type="hidden" name="boxX" value={box.x} />
-		<input type="hidden" name="boxY" value={box.y} />
-		<input type="hidden" name="boxW" value={box.w} />
-		<input type="hidden" name="boxH" value={box.h} />
-	{/if}
+	{#each Object.entries(picked) as [level, p] (level)}
+		<input type="hidden" name="x{level}" value={p.box.x} />
+		<input type="hidden" name="y{level}" value={p.box.y} />
+		<input type="hidden" name="w{level}" value={p.box.w} />
+		<input type="hidden" name="h{level}" value={p.box.h} />
+	{/each}
 
 	<div class="grid grid-cols-[1fr_7rem] gap-3">
 		<label class="flex flex-col gap-1.5 font-bold">
@@ -282,13 +285,13 @@
 	<p class="-mt-2 text-sm text-mocha">
 		Higher numbers are drawn in front. The suggestion puts wall items behind rugs, rugs behind
 		furniture, and things closer to the viewer in front.
-		{#if baseBox && zTouched}
+		{#if base && zTouched}
 			<button
 				type="button"
 				class="font-bold text-clay"
 				onclick={() => ((zTouched = false), suggest())}
 			>
-				Use suggestion ({suggestedZ(kind, baseBox)})
+				Use suggestion ({suggestedZ(kind, base.box)})
 			</button>
 		{/if}
 	</p>
@@ -297,7 +300,7 @@
 		<span class="font-bold">
 			Shop thumbnail <span class="font-normal text-mocha">(optional)</span>
 		</span>
-		<span class="text-sm text-mocha">Without one, the shop crops the room layer to the item.</span>
+		<span class="text-sm text-mocha">Without one, the shop shows the level-1 artwork.</span>
 		{#if asset?.thumbUrl}
 			<label class="flex items-center gap-2 text-sm">
 				<input type="checkbox" name="removeThumb" class="rounded" /> Remove current thumbnail

@@ -8,7 +8,6 @@
 	import ItemThumb from '#lib/components/ItemThumb.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
-	import { itemBox } from '#lib/cabin/canvas.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -51,9 +50,8 @@
 							aria-label="Preview {item.name}"
 						>
 							<ItemThumb
-								layerUrl={item.layerUrl}
+								url={item.art.url}
 								thumbUrl={item.thumbUrl}
-								box={itemBox(item)}
 								name={item.name}
 								class="aspect-square"
 							/>
@@ -105,9 +103,8 @@
 				{#each data.rewards as r (r.id)}
 					<li class="flex items-center gap-3 p-3">
 						<ItemThumb
-							layerUrl={r.layerUrl}
+							url={r.url}
 							thumbUrl={r.thumbUrl}
-							box={itemBox(r)}
 							name={r.name}
 							class="h-14 w-14 shrink-0 {r.loyalty.unlocked ? '' : 'opacity-50 grayscale'}"
 						/>

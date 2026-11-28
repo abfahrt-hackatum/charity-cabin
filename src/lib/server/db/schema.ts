@@ -137,19 +137,9 @@ export const item = sqliteTable('item', {
 		.default('floor'),
 	/** Layer order in the room: higher is drawn in front. */
 	z: integer('z').notNull().default(10000),
-	/** Bounding box of the artwork on the canvas (highlight, thumbnail crop). */
-	boxX: integer('box_x').notNull().default(0),
-	boxY: integer('box_y').notNull().default(0),
-	boxW: integer('box_w').notNull().default(2000),
-	boxH: integer('box_h').notNull().default(2000),
-	/** Item this one rests on (e.g. a record player on a table); offered only once the parent is owned. */
+	/** Item this one rests on (e.g. a candle on the fireplace); offered only once the parent is owned. */
 	parentId: text('parent_id'),
-	/** Full-canvas transparent layer (PNG/SVG), see static/cabin/README.md. */
-	layerUrl: text('layer_url').notNull(),
-	/** Upgrade art (levels 2 and 3), same canvas and spot. Missing = the item can't reach that level. */
-	layerUrl2: text('layer_url_2'),
-	layerUrl3: text('layer_url_3'),
-	/** Optional dedicated thumbnail; otherwise the layer is cropped to its box. */
+	/** Optional dedicated shop thumbnail; otherwise the level-1 sprite is shown. */
 	thumbUrl: text('thumb_url'),
 	/** Set for NGO-exclusive loyalty items. */
 	ngoId: text('ngo_id').references(() => ngo.id),
@@ -158,6 +148,32 @@ export const item = sqliteTable('item', {
 	sort: integer('sort').notNull().default(0),
 	createdAt: createdAt()
 });
+
+/**
+ * Art of an item per level: a sprite drawn at its own placement on the room canvas (see
+ * static/cabin/README.md). An item without a level-2 sprite has no upgrades.
+ */
+export const itemSprite = sqliteTable(
+	'item_sprite',
+	{
+		itemId: text('item_id')
+			.notNull()
+			.references(() => item.id, { onDelete: 'cascade' }),
+		level: integer('level').notNull(),
+		url: text('url').notNull(),
+		/** Where the sprite is drawn (canvas px, top-left) and its size. */
+		x: integer('x').notNull(),
+		y: integer('y').notNull(),
+		w: integer('w').notNull(),
+		h: integer('h').notNull(),
+		/**
+		 * Items on a parent: JSON `{ "<parent level>": [dx, dy] }`, the shift that keeps the sprite on
+		 * the parent's surface at that level (the parent's art differs per level).
+		 */
+		offsets: text('offsets', { mode: 'json' }).$type<Record<string, [number, number]>>()
+	},
+	(t) => [primaryKey({ columns: [t.itemId, t.level] })]
+);
 
 export const ownedItem = sqliteTable(
 	'owned_item',
@@ -235,5 +251,6 @@ export type Session = typeof session.$inferSelect;
 export type Ngo = typeof ngo.$inferSelect;
 export type Category = typeof category.$inferSelect;
 export type Item = typeof item.$inferSelect;
+export type ItemSprite = typeof itemSprite.$inferSelect;
 export type NewsPost = typeof newsPost.$inferSelect;
 export type Vinyl = typeof vinyl.$inferSelect;

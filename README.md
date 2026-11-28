@@ -33,8 +33,9 @@ daily glimmers and loyalty unlocks.
 - **Loyalty:** an exclusive item unlocks once the donor has given to its NGO for `required_months`
   months.
 - **Cabin:** a fullscreen, zoomable room (`Room.svelte`, `ZoomPan.svelte`, math in `src/lib/zoom.ts`).
-  Each item is a swappable full-canvas image layer with its own spot and a z order. See
-  [static/cabin/README.md](static/cabin/README.md).
+  The art comes from the cozy-room art pack (`art/cozy-room`, imported with `npm run art`): each
+  item level is a sprite with its own placement and a z order; decorations on furniture move with
+  its level. See [static/cabin/README.md](static/cabin/README.md).
 - **Upgrades:** every item has up to 3 levels with their own art, a price that grows per level
   and a build period (3 days, then 7) before the next upgrade. Tap an item in the room to upgrade
   it. Rules: `upgradeState` in `src/lib/domain.ts`.

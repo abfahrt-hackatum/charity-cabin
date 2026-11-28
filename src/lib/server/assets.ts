@@ -1,4 +1,6 @@
-import { CANVAS, isItemKind, type ItemKind } from '#lib/cabin/canvas.js';
+import { asc, eq } from 'drizzle-orm';
+import { CANVAS_H, CANVAS_W, isItemKind, type ItemKind, type Sprite } from '#lib/cabin/canvas.js';
+import { db, schema } from './db';
 import { deleteUpload, storeUpload } from './media';
 import { text } from './ngo';
 
@@ -9,12 +11,10 @@ export type AssetFields = {
 	requiredMonths: number;
 	kind: ItemKind;
 	z: number;
-	boxX: number;
-	boxY: number;
-	boxW: number;
-	boxH: number;
 	active: boolean;
 };
+
+export const LEVELS = [1, 2, 3] as const;
 
 const int = (data: FormData, key: string) => Math.round(Number(data.get(key)));
 
@@ -25,7 +25,6 @@ export function parseAssetForm(data: FormData): AssetFields | { error: string } 
 	const requiredMonths = int(data, 'requiredMonths');
 	const kind = text(data, 'kind');
 	const z = int(data, 'z');
-	const [boxX, boxY, boxW, boxH] = ['boxX', 'boxY', 'boxW', 'boxH'].map((k) => int(data, k));
 	if (!name || name.length > 40)
 		return { error: 'Please give the reward a name (max 40 characters).' };
 	if (!description || description.length > 200)
@@ -35,14 +34,6 @@ export function parseAssetForm(data: FormData): AssetFields | { error: string } 
 		return { error: 'Unlock months must be between 1 and 36.' };
 	if (!isItemKind(kind)) return { error: 'Please choose where the item goes.' };
 	if (!(z >= 0 && z <= 100_000)) return { error: 'Layer order must be between 0 and 100000.' };
-	const boxOk =
-		boxX >= 0 &&
-		boxY >= 0 &&
-		boxW > 0 &&
-		boxH > 0 &&
-		boxX + boxW <= CANVAS &&
-		boxY + boxH <= CANVAS;
-	if (!boxOk) return { error: 'Could not find the artwork in the layer – please upload it again.' };
 	return {
 		name,
 		description,
@@ -50,62 +41,72 @@ export function parseAssetForm(data: FormData): AssetFields | { error: string } 
 		requiredMonths,
 		kind,
 		z,
-		boxX,
-		boxY,
-		boxW,
-		boxH,
 		active: data.get('active') === 'on'
 	};
 }
 
-/** Rejects PNG layers that are not square (all layers share the room canvas). */
-export async function checkLayer(file: FormDataEntryValue | null): Promise<string | null> {
-	if (!(file instanceof File) || file.size === 0 || file.type !== 'image/png') return null;
-	const head = new DataView(await file.slice(0, 24).arrayBuffer());
-	if (head.byteLength < 24) return 'That PNG looks broken.';
-	const w = head.getUint32(16);
-	const h = head.getUint32(20);
-	return w === h ? null : `The layer must be square like the room canvas (got ${w} × ${h} px).`;
+/** Placement of an uploaded sprite (measured and cropped in the browser), checked to fit the canvas. */
+function spriteBox(data: FormData, level: number) {
+	const [x, y, w, h] = ['x', 'y', 'w', 'h'].map((k) => int(data, `${k}${level}`));
+	const ok = x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= CANVAS_W && y + h <= CANVAS_H;
+	return ok ? { x, y, w, h } : null;
 }
 
 /**
- * Handles the optional upgrade layers (levels 2 and 3) of the asset form: uploads new files,
- * honours "remove" checkboxes and keeps the current art otherwise.
+ * Stores the art of the asset form: one sprite per level (level 1 required, levels 2 and 3
+ * optional). The browser crops each uploaded room layer to its artwork and sends the sprite with its
+ * placement (`layer<n>`, `x<n>`, `y<n>`, `w<n>`, `h<n>`). Keeps the current art for levels without
+ * a new upload and honours the "remove" checkboxes.
  */
-export async function storeLevelLayers(
+export async function storeSprites(
 	data: FormData,
 	ngoId: string,
-	current: { layerUrl2: string | null; layerUrl3: string | null } = {
-		layerUrl2: null,
-		layerUrl3: null
-	}
-): Promise<{ layerUrl2: string | null; layerUrl3: string | null } | { error: string }> {
-	const result = { ...current };
+	current: Sprite[] = []
+): Promise<{ sprites: Sprite[]; replaced: string[] } | { error: string }> {
+	const byLevel = new Map(current.map((s) => [s.level, s]));
 	const uploaded: string[] = [];
-	const replaced: (string | null)[] = [];
-	for (const level of [2, 3] as const) {
-		const key = level === 2 ? 'layerUrl2' : 'layerUrl3';
+	const replaced: string[] = [];
+	const fail = async (error: string) => {
+		for (const url of uploaded) await deleteUpload(url);
+		return { error };
+	};
+	for (const level of LEVELS) {
 		const file = data.get(`layer${level}`);
-		const problem = await checkLayer(file);
-		if (problem) return cleanup(uploaded, `Level ${level}: ${problem}`);
-		const stored = await storeUpload(file, `items/${ngoId}`, ['image/png', 'image/svg+xml']);
-		if (stored && 'error' in stored) return cleanup(uploaded, `Level ${level}: ${stored.error}`);
-		if (stored) {
+		const hasFile = file instanceof File && file.size > 0;
+		if (hasFile) {
+			const box = spriteBox(data, level);
+			if (!box) return fail(`Level ${level}: please upload the art again (no placement found).`);
+			const stored = await storeUpload(file, `items/${ngoId}`, ['image/png']);
+			if (!stored) continue;
+			if ('error' in stored) return fail(`Level ${level}: ${stored.error}`);
 			uploaded.push(stored.url);
-			replaced.push(result[key]);
-			result[key] = stored.url;
-		} else if (data.get(`removeLayer${level}`)) {
-			replaced.push(result[key]);
-			result[key] = null;
+			const old = byLevel.get(level);
+			if (old) replaced.push(old.url);
+			byLevel.set(level, { level, url: stored.url, ...box });
+		} else if (level > 1 && data.get(`removeLayer${level}`) && byLevel.has(level)) {
+			replaced.push(byLevel.get(level)!.url);
+			byLevel.delete(level);
 		}
 	}
-	if (result.layerUrl3 && !result.layerUrl2)
-		return cleanup(uploaded, 'Level 3 art needs level 2 art as well.');
-	for (const url of replaced) await deleteUpload(url);
-	return result;
+	if (!byLevel.has(1)) return fail('Please upload the room layer.');
+	if (byLevel.has(3) && !byLevel.has(2)) return fail('Level 3 art needs level 2 art as well.');
+	return { sprites: [...byLevel.values()].sort((a, b) => a.level - b.level), replaced };
 }
 
-async function cleanup(uploaded: string[], error: string) {
-	for (const url of uploaded) await deleteUpload(url);
-	return { error };
+/** Replaces an item's sprites with `sprites` and deletes uploads that are no longer used. */
+export async function saveSprites(itemId: string, sprites: Sprite[], replaced: string[]) {
+	await db.delete(schema.itemSprite).where(eq(schema.itemSprite.itemId, itemId));
+	await db
+		.insert(schema.itemSprite)
+		.values(sprites.map(({ level, url, x, y, w, h }) => ({ itemId, level, url, x, y, w, h })));
+	for (const url of replaced) await deleteUpload(url);
+}
+
+/** Sprites of one of the NGO's own items. */
+export function itemSprites(itemId: string) {
+	return db
+		.select()
+		.from(schema.itemSprite)
+		.where(eq(schema.itemSprite.itemId, itemId))
+		.orderBy(asc(schema.itemSprite.level));
 }

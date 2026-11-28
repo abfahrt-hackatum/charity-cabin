@@ -1,13 +1,12 @@
 <script lang="ts">
 	import {
-		CANVAS,
-		MASCOT_BOX,
-		MASCOT_URL,
-		MASCOT_Z,
+		CANVAS_H,
+		CANVAS_W,
 		PLATTER,
 		ROOM_BASE_URL,
 		ROOM_BOX,
 		boxStyle,
+		mochiLayer,
 		type Box,
 		type Layer,
 		type RoomFx
@@ -54,15 +53,33 @@
 	// Sequence: every layer decoded → the camera glides to the item → on landing (`play`) the
 	// item drops in / its old look bursts into the new one. Everything that moves is an
 	// item-sized copy (transform, opacity, cheap filters), so it stays smooth on a phone.
-	/** The running animation; `play` once the camera has landed. Cleared when it is over. */
-	let celebrate = $state<{ fx: RoomFx; box: Box; url: string; play: boolean } | null>(null);
+	/**
+	 * The running animation; `play` once the camera has landed. Cleared when it is over. `box`
+	 * covers the item's new art and (for upgrades) its previous art, which can differ in size.
+	 */
+	let celebrate = $state<{
+		fx: RoomFx;
+		box: Box;
+		art: Box;
+		url: string;
+		play: boolean;
+	} | null>(null);
 	/** Where the camera glides to (a fresh object each time, so ZoomPan always goes). */
 	let focusBox = $state<Box | null>(null);
 	/** Canvas px around the item inside its copy, so squash, glow and pop are not clipped. */
 	const PAD = 60;
-	const pct = (n: number) => `${(n / CANVAS) * 100}%`;
-	/** Squash & stretch around the item's foot, not the canvas centre. */
-	const footOf = (b: Box) => `${pct(b.x + b.w / 2)} ${pct(b.y + b.h)}`;
+	const pctX = (n: number) => `${(n / CANVAS_W) * 100}%`;
+	const pctY = (n: number) => `${(n / CANVAS_H) * 100}%`;
+	const union = (a: Box, b: Box): Box => {
+		const x = Math.min(a.x, b.x);
+		const y = Math.min(a.y, b.y);
+		return {
+			x,
+			y,
+			w: Math.max(a.x + a.w, b.x + b.w) - x,
+			h: Math.max(a.y + a.h, b.y + b.h) - y
+		};
+	};
 	const frame = () => new Promise((r) => requestAnimationFrame(r));
 
 	$effect(() => {
@@ -75,7 +92,15 @@
 		const layer = untrack(() => layers.find((l) => l.id === id));
 		if (!layer) return;
 		let cancelled = false;
-		celebrate = next ? { fx: next, box: layer.box, url: layer.url, play: false } : null;
+		celebrate = next
+			? {
+					fx: next,
+					box: next.kind === 'upgrade' ? union(layer.box, next.from.box) : layer.box,
+					art: layer.box,
+					url: layer.url,
+					play: false
+				}
+			: null;
 		void (async () => {
 			await tick();
 			// all art (incl. new upgrade art and the copies) decoded, then two calm frames
@@ -97,11 +122,11 @@
 		celebrate = prefersReducedMotion.current ? null : { ...celebrate, play: true };
 	}
 
-	/** Places a full-canvas layer inside the item's padded box so it lines up with the room. */
-	function cropTo(b: Box) {
+	/** Places a sprite drawn at `art` inside the padded box `b`, so it lines up with the room. */
+	function placeIn(b: Box, art: Box) {
 		const w = b.w + 2 * PAD;
 		const h = b.h + 2 * PAD;
-		return `width:${(CANVAS / w) * 100}%;height:${(CANVAS / h) * 100}%;left:${(-(b.x - PAD) / w) * 100}%;top:${(-(b.y - PAD) / h) * 100}%`;
+		return `width:${(art.w / w) * 100}%;height:${(art.h / h) * 100}%;left:${((art.x - b.x + PAD) / w) * 100}%;top:${((art.y - b.y + PAD) / h) * 100}%`;
 	}
 	/** Sparkles: all around for an upgrade, a fountain upwards when an item lands. */
 	const sparks = $derived(
@@ -119,11 +144,14 @@
 		)
 	);
 
-	/** Badge spot: the centre of the item, or below Mochi when Mochi stands on that spot. */
+	/** Mochi: on the bed, or on the floor without one. */
+	const mochi = $derived(mochiLayer(layers));
+
+	/** Badge spot: the centre of the item, or below Mochi when Mochi sits on that spot. */
 	function badgeAt(b: Box) {
 		const x = b.x + b.w / 2;
 		const y = b.y + b.h / 2;
-		const m = MASCOT_BOX;
+		const m = mochi.box;
 		const covered = x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h;
 		const below = b.y + b.h - (m.y + m.h);
 		return { x, y: covered && below > 0 ? m.y + m.h + below / 2 : y };
@@ -133,35 +161,38 @@
 	const imgs: Record<string, HTMLImageElement> = $state({});
 	let probe: CanvasRenderingContext2D | null = null;
 
-	function opaqueAt(img: HTMLImageElement | undefined, x: number, y: number) {
+	/** Whether the sprite drawn at `b` has a visible pixel at canvas point (x, y). */
+	function opaqueAt(img: HTMLImageElement | undefined, b: Box, x: number, y: number) {
 		if (!img?.complete || !img.naturalWidth) return true; // can't tell: trust the box
 		probe ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 		if (!probe) return true;
-		const f = img.naturalWidth / CANVAS;
+		const fx = img.naturalWidth / b.w;
+		const fy = img.naturalHeight / b.h;
 		probe.clearRect(0, 0, 1, 1);
-		probe.drawImage(img, x * f, y * f, Math.max(1, 4 * f), Math.max(1, 4 * f), 0, 0, 1, 1);
+		probe.drawImage(
+			img,
+			(x - b.x - 2) * fx,
+			(y - b.y - 2) * fy,
+			Math.max(1, 4 * fx),
+			Math.max(1, 4 * fy),
+			0,
+			0,
+			1,
+			1
+		);
 		return probe.getImageData(0, 0, 1, 1).data[3] > 20;
 	}
 
 	function hit(x: number, y: number) {
 		const inside = (b: Box) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 		const candidates = [...layers].sort((a, b) => b.z - a.z).filter((l) => inside(l.box));
-		return candidates.find((l) => opaqueAt(imgs[l.id], x, y)) ?? null;
+		return candidates.find((l) => opaqueAt(imgs[l.id], l.box, x, y)) ?? null;
 	}
 
 	const stack = $derived(
-		[
-			...layers.map((l) => ({ ...l, mascot: false })),
-			{
-				id: '__mascot',
-				url: MASCOT_URL,
-				name: 'Mochi',
-				z: MASCOT_Z,
-				box: MASCOT_BOX,
-				mascot: true,
-				vinyl: null
-			}
-		].sort((a, b) => a.z - b.z)
+		[...layers.map((l) => ({ ...l, mascot: false })), { ...mochi, mascot: true, vinyl: null }].sort(
+			(a, b) => a.z - b.z
+		)
 	);
 	const label = $derived(
 		layers.length ? `Your cabin with ${layers.map((l) => l.name).join(', ')}` : 'Your empty cabin'
@@ -178,8 +209,9 @@
 				src={layer.url}
 				alt=""
 				draggable="false"
+				style={boxStyle(layer.box)}
 				class={[
-					'pointer-events-none absolute inset-0 h-full w-full',
+					'pointer-events-none absolute max-w-none',
 					layer.mascot && 'mascot',
 					fxHere && 'invisible',
 					faded.includes(layer.id) && 'opacity-35'
@@ -187,6 +219,7 @@
 			/>
 			{#if fxHere}
 				{@const b = fxHere.box}
+				{@const art = fxHere.art}
 				<!-- item-sized stand-in for the layer while it animates (the layer itself is hidden) -->
 				<div
 					class={[
@@ -200,12 +233,11 @@
 						<!-- the previous level's art charges up and bursts away -->
 						<img
 							bind:this={imgs.__fxOld}
-							src={fxHere.fx.from}
+							src={fxHere.fx.from.url}
 							alt=""
 							draggable="false"
 							class="old absolute max-w-none"
-							style={cropTo(b)}
-							style:transform-origin={footOf(b)}
+							style={placeIn(b, fxHere.fx.from.box)}
 						/>
 					{/if}
 					<img
@@ -214,8 +246,7 @@
 						alt=""
 						draggable="false"
 						class="art absolute max-w-none"
-						style={cropTo(b)}
-						style:transform-origin={footOf(b)}
+						style={placeIn(b, art)}
 					/>
 					<!-- warm glow: a pre-drawn shadow that only fades in and out -->
 					<img
@@ -223,7 +254,7 @@
 						alt=""
 						draggable="false"
 						class="halo absolute max-w-none"
-						style={cropTo(b)}
+						style={placeIn(b, art)}
 						onanimationend={() => (celebrate = null)}
 					/>
 				</div>
@@ -232,10 +263,10 @@
 				<!-- the vinyl lies on the record player's platter: a disc squashed into its ellipse -->
 				<div
 					class="pointer-events-none absolute"
-					style:left="{((PLATTER.cx - PLATTER.rx) / CANVAS) * 100}%"
-					style:top="{((PLATTER.cy - PLATTER.rx) / CANVAS) * 100}%"
-					style:width="{((2 * PLATTER.rx) / CANVAS) * 100}%"
-					style:height="{((2 * PLATTER.rx) / CANVAS) * 100}%"
+					style:left={pctX(PLATTER.cx - PLATTER.rx)}
+					style:top={pctY(PLATTER.cy - PLATTER.rx)}
+					style:width={pctX(2 * PLATTER.rx)}
+					style:height={pctY(2 * PLATTER.rx)}
 					style:transform="scaleY({PLATTER.ry / PLATTER.rx})"
 				>
 					<Vinyl vinyl={layer.vinyl} spinning class="h-full w-full" />
@@ -245,17 +276,17 @@
 		{#if outline}
 			<div
 				class="pointer-events-none absolute animate-pulse rounded-[1%] border-clay"
-				style="{boxStyle(outline, 12)};border-width:{CANVAS * 0.003}px;border-style:solid"
+				style="{boxStyle(outline, 12)};border-width:{CANVAS_W * 0.003}px;border-style:solid"
 			></div>
 		{/if}
 	</div>
 	{#if celebrate?.play}
 		{@const fx = celebrate.fx}
-		{@const b = celebrate.box}
+		{@const b = celebrate.art}
 		<div
 			class={['fx-burst pointer-events-none absolute', `fx-burst-${fx.kind}`]}
-			style:left={pct(b.x + b.w / 2)}
-			style:top={pct(fx.kind === 'place' ? b.y + b.h * 0.8 : b.y + b.h / 2)}
+			style:left={pctX(b.x + b.w / 2)}
+			style:top={pctY(fx.kind === 'place' ? b.y + b.h * 0.8 : b.y + b.h / 2)}
 			aria-hidden="true"
 		>
 			{#if fx.kind === 'upgrade'}
@@ -282,8 +313,8 @@
 			<button
 				type="button"
 				class="upgrade-badge absolute"
-				style:left="{(badgeAt(l.box).x / CANVAS) * 100}%"
-				style:top="{(badgeAt(l.box).y / CANVAS) * 100}%"
+				style:left={pctX(badgeAt(l.box).x)}
+				style:top={pctY(badgeAt(l.box).y)}
 				aria-label="Upgrade {l.name} to level {l.upgrade?.next?.level}"
 				title="Upgrade ready"
 				aria-expanded={selected === l.id}
@@ -306,14 +337,14 @@
 		{@render scene()}
 	</ZoomPan>
 {:else}
-	<!-- static: crop the square canvas to the room area -->
+	<!-- static: crop the canvas to the room area -->
 	<div class="relative w-full overflow-hidden" style:aspect-ratio="{ROOM_BOX.w} / {ROOM_BOX.h}">
 		<div
 			class="absolute"
-			style:width="{(CANVAS / ROOM_BOX.w) * 100}%"
+			style:width="{(CANVAS_W / ROOM_BOX.w) * 100}%"
+			style:height="{(CANVAS_H / ROOM_BOX.h) * 100}%"
 			style:left="{(-ROOM_BOX.x / ROOM_BOX.w) * 100}%"
 			style:top="{(-ROOM_BOX.y / ROOM_BOX.h) * 100}%"
-			style:aspect-ratio="1"
 		>
 			{@render scene()}
 		</div>
@@ -331,7 +362,7 @@
 			transform: translateY(0);
 		}
 		50% {
-			transform: translateY(-0.3%);
+			transform: translateY(-4%);
 		}
 	}
 	/* the badge keeps a constant on-screen size at any zoom */
@@ -348,6 +379,11 @@
 	/* --- the animating stand-in (see `celebrate`) --- */
 	.fx {
 		will-change: transform;
+		transform-origin: 50% 100%;
+	}
+	/* squash & stretch around the item's foot */
+	.old,
+	.art {
 		transform-origin: 50% 100%;
 	}
 	/* before the camera lands: a new item is not there yet, an upgraded one shows its old look */

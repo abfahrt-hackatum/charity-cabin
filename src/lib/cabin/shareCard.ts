@@ -3,13 +3,12 @@
  * room on top and the donor's giving stats below, Spotify-Wrapped style. Browser only (canvas).
  */
 import {
-	CANVAS,
-	MASCOT_BOX,
-	MASCOT_URL,
-	MASCOT_Z,
+	CANVAS_H,
+	CANVAS_W,
 	PLATTER,
 	ROOM_BASE_URL,
 	ROOM_BOX,
+	mochiLayer,
 	type Layer,
 	type VinylArt
 } from './canvas';
@@ -157,10 +156,7 @@ export async function renderShareCard(
 	layers: Layer[],
 	stats: ShareStats
 ): Promise<HTMLCanvasElement> {
-	const stack = [
-		...layers,
-		{ id: '__mascot', url: MASCOT_URL, name: 'Mochi', z: MASCOT_Z, box: MASCOT_BOX } as Layer
-	].sort((a, b) => a.z - b.z);
+	const stack = [...layers, mochiLayer(layers)].sort((a, b) => a.z - b.z);
 	const vinyl = layers.find((l) => l.vinyl)?.vinyl ?? null;
 	const vinylLogo = vinyl?.logoUrl ? await loadImage(vinyl.logoUrl) : null;
 	const [base, ...imgs] = await Promise.all([
@@ -205,9 +201,9 @@ export async function renderShareCard(
 	ctx.fillStyle = C.mocha;
 	ctx.fillText(`${stats.name}'s cabin`.toUpperCase(), CARD_W - 80, 120);
 
-	// room snapshot, cropped to the room area, in a rounded frame
+	// room snapshot in a rounded frame
 	const fw = CARD_W - 120;
-	const fh = Math.round((fw * ROOM_BOX.h) / ROOM_BOX.w);
+	const fh = 820;
 	const fx = 60;
 	const fy = 200;
 	ctx.save();
@@ -223,34 +219,25 @@ export async function renderShareCard(
 	ctx.clip();
 	ctx.fillStyle = C.card;
 	ctx.fillRect(fx, fy, fw, fh);
+	// canvas px → card px: the whole room, centred in the frame
+	const k = Math.min(fw / ROOM_BOX.w, fh / ROOM_BOX.h);
+	const ox = fx + (fw - ROOM_BOX.w * k) / 2;
+	const oy = fy + (fh - ROOM_BOX.h * k) / 2;
+	const at = (x: number, y: number): [number, number] => [
+		ox + (x - ROOM_BOX.x) * k,
+		oy + (y - ROOM_BOX.y) * k
+	];
 	[base, ...imgs].forEach((img, i) => {
+		const layer = i > 0 ? stack[i - 1] : undefined;
+		// the room base fills the canvas; every item sprite is drawn at its box
+		const b = layer?.box ?? { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H };
 		if (img) {
-			// layers are full-canvas images; scale in case an upload isn't exactly CANVAS px
-			const s = (img.naturalWidth || CANVAS) / CANVAS;
-			ctx.drawImage(
-				img,
-				ROOM_BOX.x * s,
-				ROOM_BOX.y * s,
-				ROOM_BOX.w * s,
-				ROOM_BOX.h * s,
-				fx,
-				fy,
-				fw,
-				fh
-			);
+			const [x, y] = at(b.x, b.y);
+			ctx.drawImage(img, x, y, b.w * k, b.h * k);
 		}
 		// the vinyl lies on the record player, right above it
-		const layer = i > 0 ? stack[i - 1] : undefined;
 		if (layer?.vinyl && vinyl) {
-			const k = fw / ROOM_BOX.w;
-			drawVinyl(
-				ctx,
-				vinyl,
-				vinylLogo,
-				fx + (PLATTER.cx - ROOM_BOX.x) * k,
-				fy + (PLATTER.cy - ROOM_BOX.y) * k,
-				PLATTER.rx * k
-			);
+			drawVinyl(ctx, vinyl, vinylLogo, ...at(PLATTER.cx, PLATTER.cy), PLATTER.rx * k);
 		}
 	});
 	ctx.restore();

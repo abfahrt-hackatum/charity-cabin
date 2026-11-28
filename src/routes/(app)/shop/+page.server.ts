@@ -10,12 +10,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.map((i) => ({
 			id: i.id,
 			name: i.name,
-			layerUrl: i.layerUrl,
+			url: i.art.url,
 			thumbUrl: i.thumbUrl,
-			boxX: i.boxX,
-			boxY: i.boxY,
-			boxW: i.boxW,
-			boxH: i.boxH,
 			owned: i.owned,
 			loyalty: i.loyalty!
 		}))

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
-	import { CANVAS, type Box } from '#lib/cabin/canvas.js';
+	import { CANVAS_H, CANVAS_W, type Box } from '#lib/cabin/canvas.js';
 	import {
 		MAX_ZOOM,
 		clampView,
@@ -198,8 +198,8 @@
 		class={['absolute top-0 left-0 origin-top-left will-change-transform', animate && 'glide']}
 		style:--glide-ms="{animate}ms"
 		data-gliding={animate ? '' : undefined}
-		style:width="{CANVAS}px"
-		style:height="{CANVAS}px"
+		style:width="{CANVAS_W}px"
+		style:height="{CANVAS_H}px"
 		style:transform="translate({view.x}px, {view.y}px) scale({view.k})"
 		style:--zoom={view.k || 1}
 		style:visibility={view.k ? 'visible' : 'hidden'}

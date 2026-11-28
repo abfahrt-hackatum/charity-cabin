@@ -8,7 +8,6 @@
 	import NgoExclusive from '#lib/components/NgoExclusive.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Room from '#lib/components/Room.svelte';
-	import { itemBox } from '#lib/cabin/canvas.js';
 	import { glimmers, tokensPerDay } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
@@ -18,11 +17,13 @@
 	const item = $derived(data.item);
 	// uncollected glimmers count too: buying collects them first
 	const balance = $derived(data.wallet.spendable);
-	const box = $derived(itemBox(item));
-	const layers = $derived([
-		...data.layers.filter((l) => l.id !== item.id),
-		{ id: item.id, url: item.layerUrl, name: item.name, z: item.z, box }
-	]);
+	const box = $derived(item.art.box);
+	// an owned item is already in the room (at its current level)
+	const layers = $derived(
+		item.owned
+			? data.layers
+			: [...data.layers, { id: item.id, url: item.art.url, name: item.name, z: item.z, box }]
+	);
 	const locked = $derived(!!item.loyalty && !item.loyalty.unlocked);
 	const tooPricey = $derived(!item.owned && balance < item.price);
 	/** Days of giving until the user can afford the item at their monthly amount. */

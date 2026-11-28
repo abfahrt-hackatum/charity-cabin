@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { checkLayer, parseAssetForm, storeLevelLayers } from '#lib/server/assets.js';
+import { itemSprites, parseAssetForm, saveSprites, storeSprites } from '#lib/server/assets.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { deleteUpload, storeUpload } from '#lib/server/media.js';
 import { requireNgo } from '#lib/server/ngo.js';
@@ -13,7 +13,7 @@ async function getAsset(id: string, ngoId: string) {
 		.from(schema.item)
 		.where(and(eq(schema.item.id, id), eq(schema.item.ngoId, ngoId)));
 	if (!item) error(404, 'Reward not found');
-	return item;
+	return { ...item, sprites: await itemSprites(item.id) };
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -31,35 +31,28 @@ export const actions = {
 		const data = await request.formData();
 		const fields = parseAssetForm(data);
 		if ('error' in fields) return fail(400, { error: fields.error });
-		const layerProblem = await checkLayer(data.get('layer'));
-		if (layerProblem) return fail(400, { error: layerProblem });
-		const layer = await storeUpload(data.get('layer'), `items/${ngoId}`, [
-			'image/png',
-			'image/svg+xml'
-		]);
-		if (layer && 'error' in layer) return fail(400, { error: layer.error });
 		const thumb = await storeUpload(data.get('thumb'), `items/${ngoId}`, [
 			'image/png',
 			'image/svg+xml',
 			'image/webp'
 		]);
 		if (thumb && 'error' in thumb) return fail(400, { error: thumb.error });
-		const levels = await storeLevelLayers(data, ngoId, asset);
-		if ('error' in levels) return fail(400, { error: levels.error });
-
-		let { layerUrl, thumbUrl } = asset;
-		if (layer) {
-			await deleteUpload(layerUrl);
-			layerUrl = layer.url;
+		const art = await storeSprites(data, ngoId, asset.sprites);
+		if ('error' in art) {
+			await deleteUpload(thumb?.url);
+			return fail(400, { error: art.error });
 		}
+
+		let { thumbUrl } = asset;
 		if (thumb || data.get('removeThumb')) {
 			await deleteUpload(thumbUrl);
 			thumbUrl = thumb?.url ?? null;
 		}
 		await db
 			.update(schema.item)
-			.set({ ...fields, ...levels, layerUrl, thumbUrl })
+			.set({ ...fields, thumbUrl })
 			.where(eq(schema.item.id, asset.id));
+		await saveSprites(asset.id, art.sprites, art.replaced);
 		redirect(303, '/ngo/assets');
 	}
 } satisfies Actions;

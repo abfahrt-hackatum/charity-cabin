@@ -1,0 +1,349 @@
+{
+	"$comment": "Shop catalog for the cozy-room art pack (art/cozy-room). Read by scripts/import-art.py. Each item is one asset group of art/cozy-room/metadata.json; its variants (level_1..3, in order) become the item's upgrade levels, each drawn at the placement it has in its scene level. `levels` overrides this: one list of group/variant sprites per item level, combined into one sprite (e.g. plants on the bookshelf, a gallery wall). See static/cabin/README.md.",
+	"pack": "art/cozy-room",
+	"base": ["floor", "wall_left", "wall_right"],
+	"items": [
+		{
+			"id": "fireplace",
+			"group": "fireplace",
+			"name": "Fireplace",
+			"description": "A crackling stone fireplace that keeps the whole cabin warm.",
+			"price": 45,
+			"kind": "floor",
+			"z": 10200
+		},
+		{
+			"id": "bookshelf",
+			"group": "bookshelf",
+			"name": "Bookshelf",
+			"description": "Room for every story you love – and a few plants on top.",
+			"price": 30,
+			"kind": "floor",
+			"z": 10100,
+			"levels": [
+				["bookshelf/level_1"],
+				["bookshelf/level_2", "trailing_plant_left/level_2", "trailing_plant_right/level_2"],
+				["bookshelf/level_3"]
+			]
+		},
+		{
+			"id": "bed",
+			"group": "bed",
+			"name": "Bed",
+			"description": "A snug wooden bed with soft pillows. Mochi naps here.",
+			"price": 45,
+			"kind": "floor",
+			"z": 10400
+		},
+		{
+			"id": "table",
+			"group": "table",
+			"name": "Writing desk",
+			"description": "A sturdy desk for letters, books and a warm drink.",
+			"price": 25,
+			"kind": "floor",
+			"z": 10700
+		},
+		{
+			"id": "chair",
+			"group": "chair",
+			"name": "Chair",
+			"description": "Pull up a seat at the desk – it gets comfier with every upgrade.",
+			"price": 20,
+			"kind": "floor",
+			"z": 10600
+		},
+		{
+			"id": "nightstand",
+			"group": "nightstand",
+			"name": "Nightstand",
+			"description": "A little wooden nightstand for beside the bed.",
+			"price": 18,
+			"kind": "floor",
+			"z": 10500
+		},
+		{
+			"id": "rug",
+			"group": "rug",
+			"name": "Woven rug",
+			"description": "A soft woven rug with a warm diamond pattern.",
+			"price": 20,
+			"kind": "rug",
+			"z": 5000
+		},
+		{
+			"id": "potted-plant",
+			"group": "potted_plant",
+			"name": "Floor plant",
+			"description": "A leafy friend in a painted pot.",
+			"price": 15,
+			"kind": "floor",
+			"z": 10704
+		},
+		{
+			"id": "record-player",
+			"group": "record_player",
+			"name": "Record player",
+			"description": "A terracotta turntable on its own little table. Put on a vinyl from the NGOs you support.",
+			"price": 30,
+			"kind": "floor",
+			"z": 10300
+		},
+		{
+			"id": "book",
+			"group": "book",
+			"parent": "table",
+			"name": "Book",
+			"description": "A good book for the desk. Upgrade it to open it up.",
+			"price": 8,
+			"kind": "floor",
+			"z": 10710
+		},
+		{
+			"id": "hanging-plant-right",
+			"group": "hanging_plant_right",
+			"name": "Hanging plant",
+			"description": "A trailing plant in a hanging pot on the right wall.",
+			"price": 15,
+			"kind": "wall",
+			"z": 110
+		},
+		{
+			"id": "frame-botanical",
+			"group": "frame_botanical",
+			"name": "Wildflower print",
+			"description": "A botanical print of a meadow flower. Upgrade it into a little gallery of wild places.",
+			"price": 15,
+			"kind": "wall",
+			"z": 180,
+			"ngo": "nabu",
+			"months": 3,
+			"levels": [
+				["frame_botanical/level_2"],
+				["frame_oval/level_3", "frame_small_right/level_3", "frame_large/level_3"]
+			]
+		},
+		{
+			"id": "frame-landscape",
+			"group": "frame_landscape",
+			"name": "Landscape painting",
+			"description": "Rolling hills under a clear sky. Upgrade it into a little gallery wall with a clock.",
+			"price": 20,
+			"kind": "wall",
+			"z": 170,
+			"ngo": "ocean-cleanup",
+			"months": 3,
+			"levels": [
+				["frame_landscape/level_2"],
+				["frame_medium/level_3", "frame_small/level_3", "clock/level_3"]
+			]
+		},
+		{
+			"id": "mug",
+			"group": "mug",
+			"parent": "table",
+			"name": "Cocoa mug",
+			"description": "A warm mug of cocoa for the desk. Nobody should go hungry.",
+			"price": 12,
+			"kind": "floor",
+			"z": 10720,
+			"ngo": "tafel",
+			"months": 3,
+			"levels": [["mug/level_2"]]
+		},
+		{
+			"id": "bedside-lamp",
+			"group": "bedside_lamp",
+			"parent": "nightstand",
+			"name": "Bedside lamp",
+			"description": "A warm light for long night shifts – care that never sleeps.",
+			"price": 25,
+			"kind": "floor",
+			"z": 10510,
+			"ngo": "msf",
+			"months": 5
+		},
+		{
+			"id": "hanging-plant-left",
+			"group": "hanging_plant_left",
+			"name": "Jungle hanging plant",
+			"description": "A lush trailing plant for everyone who protects the forests.",
+			"price": 25,
+			"kind": "wall",
+			"z": 100,
+			"ngo": "wwf",
+			"months": 5
+		},
+		{
+			"id": "pen-cup",
+			"group": "pen_cup",
+			"parent": "table",
+			"name": "Pencil cup",
+			"description": "Pencils for homework and drawings – every child deserves to learn.",
+			"price": 15,
+			"kind": "floor",
+			"z": 10740,
+			"ngo": "unicef",
+			"months": 5
+		},
+		{
+			"id": "garland",
+			"group": "garland",
+			"parent": "fireplace",
+			"name": "Mantel garland",
+			"description": "A festive garland that brings everyone together.",
+			"price": 30,
+			"kind": "floor",
+			"z": 10220,
+			"ngo": "aktion-mensch",
+			"months": 5
+		},
+		{
+			"id": "candle",
+			"group": "candle",
+			"parent": "fireplace",
+			"name": "Mantel candle",
+			"description": "A candle on the mantel, glowing for a world without hunger.",
+			"price": 20,
+			"kind": "floor",
+			"z": 10230,
+			"ngo": "welthungerhilfe",
+			"months": 5
+		},
+		{
+			"id": "desk-lamp",
+			"group": "desk_lamp",
+			"parent": "table",
+			"name": "Study lamp",
+			"description": "A bright lamp for late-night studying.",
+			"price": 35,
+			"kind": "floor",
+			"z": 10702,
+			"ngo": "save-the-children",
+			"months": 10
+		},
+		{
+			"id": "stocking-red",
+			"group": "stocking_red",
+			"parent": "fireplace",
+			"name": "Red stocking",
+			"description": "A red stocking on the mantel, ready for small surprises.",
+			"price": 25,
+			"kind": "floor",
+			"z": 10250,
+			"ngo": "drk",
+			"months": 10
+		},
+		{
+			"id": "stocking-green",
+			"group": "stocking_green",
+			"parent": "fireplace",
+			"name": "Green stocking",
+			"description": "A green stocking with a treat for every furry friend.",
+			"price": 25,
+			"kind": "floor",
+			"z": 10260,
+			"ngo": "tierschutzbund",
+			"months": 10
+		},
+		{
+			"id": "wreath",
+			"group": "wreath",
+			"parent": "fireplace",
+			"name": "Winter wreath",
+			"description": "An evergreen wreath with a red bow, for a full year of care for animals.",
+			"price": 40,
+			"kind": "floor",
+			"z": 10210,
+			"ngo": "vier-pfoten",
+			"months": 12
+		},
+		{
+			"id": "mantel-frame",
+			"group": "mantel_frame",
+			"parent": "fireplace",
+			"name": "Family photo",
+			"description": "A framed photo on the mantel – every child belongs in a family.",
+			"price": 35,
+			"kind": "floor",
+			"z": 10240,
+			"ngo": "sos-kinderdoerfer",
+			"months": 12
+		}
+	],
+	"$surfaces": "Support surfaces per item level (two points: the left and right corner of the top face, canvas px). Props placed on a parent are moved with it: their placement is mapped from the surface of the level they were drawn on to the surface of the parent's current level.",
+	"surfaces": {
+		"table": {
+			"1": [
+				[523, 1312],
+				[893, 1365]
+			],
+			"2": [
+				[503, 1263],
+				[943, 1356]
+			],
+			"3": [
+				[472, 1262],
+				[953, 1350]
+			]
+		},
+		"fireplace": {
+			"1": [
+				[260, 877],
+				[635, 775]
+			],
+			"2": [
+				[257, 902],
+				[650, 780]
+			],
+			"3": [
+				[222, 860],
+				[655, 740]
+			]
+		},
+		"nightstand": {
+			"1": [
+				[1542, 1145],
+				[1706, 1145]
+			],
+			"2": [
+				[1525, 1152],
+				[1712, 1152]
+			]
+		},
+		"bed": {
+			"1": [
+				[975, 1060],
+				[1205, 1180]
+			],
+			"2": [
+				[930, 1070],
+				[1180, 1205]
+			],
+			"3": [
+				[910, 1060],
+				[1220, 1240]
+			]
+		}
+	},
+	"$overrides": "Explicit offsets [dx, dy] for a prop sprite on a parent level, replacing the mapped one: { itemId: { itemLevel: { parentLevel: [dx, dy] } } }.",
+	"overrides": {},
+	"mascot": {
+		"$comment": "Mochi, the plush. Sits on the bed (mapped with the bed surfaces like a prop), or on the floor without a bed.",
+		"group": "plush",
+		"bed": "bed",
+		"z": 10405,
+		"floor": {
+			"variant": "level_2",
+			"x": 1050,
+			"y": 1290,
+			"z": 10750
+		}
+	},
+	"platter": {
+		"cx": 232.5,
+		"cy": 1171,
+		"rx": 49,
+		"ry": 24.5
+	}
+}

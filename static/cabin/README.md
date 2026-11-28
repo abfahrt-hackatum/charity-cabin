@@ -1,65 +1,68 @@
 # Cabin art
 
-Everything in the cabin is a stack of **full-canvas transparent images**. To replace the demo art,
-drop in a new file with the same name. No code changes are needed as long as the item stays in
-roughly the same place. If it moves, re-measure its box and z (see below).
+The room art comes from the **cozy-room art pack** in `art/cozy-room/`: transparent sprites with an
+explicit placement per scene level (`metadata.json`, editable with the pack's offline editor
+`preview.html`). `npm run art` (`scripts/import-art.py`, needs Python with Pillow) imports it.
+Don't edit the files here by hand; they are overwritten.
 
 ## Canvas
 
-- Every layer is **2000 × 2000 px**, transparent background, PNG or SVG (`viewBox="0 0 2000 2000"`).
-- Isometric "open cube" room seen from ~30° above. The back floor corner is at (1000, 735), the
-  left and right floor corners are at (200, 1197) and (1800, 1197), the front corner at (1000, 1659).
-  Walls are 420 px high.
-- The room is stacked bottom to top: `room-base.svg`, then all items and the mascot ordered by `z`.
-
-## Spots and overlap
-
-- **Each item has its own fixed spot**: wherever its artwork is drawn on the canvas. Items never
-  replace each other; a donor sees everything they own at once.
-- Items **may overlap** (a record player on the side table). Each item has a **z** (layer order,
-  higher = in front). The suggested value is:
-  - wall items: `0 + bottom edge y`
-  - rugs (flat on the floor): `5000 + bottom edge y`
-  - standing items: `10000 + bottom edge y`
-  - items resting on another item: the parent's z + 1. Such items have a `parent_id` and are only
-    offered once the parent is owned.
-- The mascot (Mochi) stands in the middle of the floor at z 11240.
-- Each item's **bounding box** (`box_x/y/w/h`) is used for the shop thumbnail crop and the
-  highlight after buying.
+- The room canvas is **1798 × 1876 px** (from the pack). Every placement is in these coordinates
+  (top-left of the sprite).
+- `room.webp` is the empty room (floor and both walls), drawn under everything at full canvas size.
+- Every item level is **a sprite drawn at its own placement** (`item_sprite`: url, x, y, w, h).
+  Items are stacked by the item's `z` (higher = in front): wall items from 0, rugs from 5000,
+  furniture from 10000; things that rest on furniture get the furniture's z plus a little.
 
 ## Files
 
-| File                   | What                                                    |
-| ---------------------- | ------------------------------------------------------- |
-| `room-base.svg`        | Empty room: walls, windows, floor                       |
-| `mascot.svg`           | Mochi, the mascot (gets a gentle CSS bob animation)     |
-| `items/<item-id>.svg`  | One layer per shop item; the file name is the item id   |
-| `items/<item-id>@2.svg`, `@3.svg` | Upgrade levels 2 and 3 of the item (same canvas and spot) |
-| `manifest.json`        | Kind and parent of the demo items (input for measuring) |
-| `logo.svg`, `hero.svg` | App logo and the login illustration                     |
+| File                          | What                                                         |
+| ----------------------------- | ------------------------------------------------------------ |
+| `room.webp`                   | Empty room: floor and walls (full canvas)                    |
+| `items/<item-id>/<level>.*`   | Sprite of each item level (WebP; the fireplace is a GIF)     |
+| `mochi/<variant>.webp`        | Mochi, the plush (gets a gentle CSS bob)                     |
+| `hero.webp`                   | Login illustration (the furnished level-2 scene of the pack) |
+| `logo.svg`                    | App logo                                                     |
 
-## Vinyls on the record player
+Positions that the code needs (canvas size, room area, Mochi's spots, the record player's platter)
+are generated into `src/lib/cabin/art.ts`.
 
-The record player (`record-player`) plays NGO-branded vinyls. A vinyl isn't an image layer: it is
-drawn in code (`Vinyl.svelte`, and `drawVinyl` in the share card) from the NGO's colour and logo,
-squashed into the player's platter ellipse `PLATTER` in `src/lib/cabin/canvas.ts`
-(centre 910, 787.6; radii 34 × 20). If the record player art moves, update `PLATTER`.
+## From the pack to the shop
 
-## Upgrade levels
+`art/catalog.json` says which asset groups of the pack are shop items: id, name, price, kind,
+`z`, the parent they rest on and, for NGO exclusives, the NGO and the months that unlock them.
 
-Items can be upgraded twice. Each level is its own full-canvas layer at the **same spot**
-(`<item-id>@2.svg`, `<item-id>@3.svg`, referenced by `layer_url_2` / `layer_url_3`). The item's box
-covers all levels, and its z comes from the level-1 art. An item without level-2 art can't be upgraded.
-The demo level art (a warm glow plus sparkles) comes from `scripts/generate-level-art.mjs`.
+- **Levels:** an item's variants (`level_1`, `level_2`, `level_3`, in order) become its upgrade
+  levels; each is drawn at the placement it has in its scene level, so an upgrade may be bigger or
+  sit slightly differently. `levels` can combine several sprites of one scene level into one item
+  level (the plants on the level-2 bookshelf; the picture that grows into a gallery wall).
+- **Props move with their furniture:** an item with a `parent` (candle on the fireplace, book on
+  the desk, lamp on the nightstand) was drawn on one level of its parent. For every level of the
+  parent, the import maps the prop's foot from the support surface it was drawn on to the same spot
+  on the parent's current surface (`surfaces`: left and right corner of the top face per level)
+  and stores the shift in `item_sprite.offsets`. `overrides` can set a shift by hand.
+- **Mochi** sits on the bed (mapped onto each bed level like a prop) or on the floor without a bed.
 
 ## Updating art
 
-1. Replace `items/<item-id>.svg` (or add a PNG and change the item's `layer_url` in a migration).
-2. If the artwork moved, run `npm run art:measure` (needs `rsvg-convert` and
-   ImageMagick). It prints `UPDATE` statements with the new boxes and z values; put them into a new
-   migration in `drizzle/`.
+1. Edit the layout in `art/cozy-room/preview.html`, export `metadata.json` into `art/cozy-room/`
+   (or drop in new sprites), and adjust `art/catalog.json`.
+2. Run `python3 scripts/import-art.py --preview /tmp/cabin-preview` and look at the composites
+   (every level, and props on other levels of their furniture).
+3. Write the database changes as a new migration:
+   `python3 scripts/import-art.py --migration 00NN_name`. The generated migration replaces all
+   items (it starts with an empty catalog); for small changes, write `UPDATE item_sprite …`
+   statements instead, so donors keep their rooms.
 
-NGO rewards are uploaded in the NGO studio, which measures the box in the browser and suggests a z.
+## Vinyls on the record player
 
-The demo art comes from `scripts/generate-demo-art.mjs` (`npm run art`). Running it overwrites the
-files here.
+The record player (`record-player`) plays NGO-branded vinyls. A vinyl isn't a sprite: it is drawn
+in code (`Vinyl.svelte`, and `drawVinyl` in the share card) from the NGO's colour and logo,
+squashed into the player's platter ellipse `PLATTER` (`art/catalog.json` → `src/lib/cabin/art.ts`).
+If the record player art moves, update `platter`.
+
+## NGO rewards
+
+NGOs upload rewards in the NGO studio as a transparent PNG/SVG of the whole room canvas with the
+item drawn at its spot. The browser crops it to a sprite and sends its placement; the studio
+suggests a z from the placement.

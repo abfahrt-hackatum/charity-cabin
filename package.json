@@ -22,11 +22,9 @@
 		"db:migrate:local": "wrangler d1 migrations apply DB --local",
 		"db:migrate:remote": "wrangler d1 migrations apply DB --remote",
 		"deploy": "wrangler deploy && wrangler d1 migrations apply DB --remote",
-		"art": "node scripts/generate-demo-art.mjs static/cabin",
+		"art": "python3 scripts/import-art.py",
 		"types:check": "npm run types:clean && wrangler types --check --env-file .dev.vars.example",
-		"art:measure": "node scripts/measure-art.mjs static/cabin",
 		"types:clean": "node -e \"require('fs').rmSync('.svelte-kit/cloudflare',{recursive:true,force:true})\"",
-		"art:levels": "node scripts/generate-level-art.mjs static/cabin",
 		"demo:reset": "wrangler d1 execute DB --local --file scripts/demo-reset.sql",
 		"demo:reset:remote": "wrangler d1 execute DB --remote --file scripts/demo-reset.sql"
 	},

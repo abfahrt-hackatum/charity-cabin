@@ -193,10 +193,12 @@ describe('upgrades', () => {
 		).toBeNull();
 	});
 	it('derives the max level from the available art', () => {
-		expect(maxLevel({})).toBe(1);
-		expect(maxLevel({ layerUrl2: 'a' })).toBe(2);
-		expect(maxLevel({ layerUrl2: 'a', layerUrl3: 'b' })).toBe(3);
-		expect(maxLevel({ layerUrl3: 'b' })).toBe(1);
+		const at = (...levels: number[]) => levels.map((level) => ({ level }));
+		expect(maxLevel(at(1))).toBe(1);
+		expect(maxLevel(at(1, 2))).toBe(2);
+		expect(maxLevel(at(1, 2, 3))).toBe(3);
+		expect(maxLevel(at(1, 3))).toBe(1);
+		expect(maxLevel(at(1, 2, 3, 4))).toBe(3);
 	});
 });
 

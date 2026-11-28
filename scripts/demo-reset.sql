@@ -3,16 +3,18 @@
 --
 -- €150 a month to WWF / MSF / UNICEF / Tafel, day 25 of month 4 (4 donations made):
 --  * the next "+1 month" in the room unlocks the 5-month exclusives (WWF, MSF, UNICEF);
---  * a furnished room with some upgraded items and one upgrade ready (floor lamp);
---  * 18 glimmers to collect, 40 in the wallet; the last 2 news posts are unread.
--- Earned = 3 × 150 + 150 × 25/30 + 150 welcome gift = 725; spent 667; collected 707.
+--    (WWF jungle hanging plant, MSF bedside lamp on the nightstand, UNICEF pencil cup on the desk);
+--  * a furnished room with some upgraded items and one upgrade ready (chair);
+--  * the shop still offers the floor plant and the hanging plant;
+--  * 58 glimmers to collect, 40 in the wallet; the last 2 news posts are unread.
+-- Earned = 3 × 150 + 150 × 25/30 + 150 welcome gift = 725; spent 627; collected 667.
 
 UPDATE user SET
 	monthly_amount = 150,
 	signup_bonus = 150,
 	subscription_start = (unixepoch() - 114 * 86400) * 1000,
 	time_offset_days = 0,
-	tokens_collected = 707,
+	tokens_collected = 667,
 	stripe_customer_id = NULL,
 	stripe_subscription_id = NULL,
 	vinyl_id = NULL,
@@ -39,16 +41,13 @@ DELETE FROM donation WHERE user_id = 'demo-donor';
 -- price_paid = price + upgrades (1.5× for level 2, 2.5× for level 3, rounded)
 DELETE FROM owned_item WHERE user_id = 'demo-donor';
 INSERT INTO owned_item (user_id, item_id, price_paid, placed, level, level_since, created_at) VALUES
-	('demo-donor', 'armchair', 150, 1, 3, (unixepoch() - 20 * 86400) * 1000, (unixepoch() - 100 * 86400) * 1000),
-	('demo-donor', 'cozy-bed', 226, 1, 3, (unixepoch() - 15 * 86400) * 1000, (unixepoch() - 90 * 86400) * 1000),
-	('demo-donor', 'book-shelf', 45, 1, 2, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 60 * 86400) * 1000),
-	('demo-donor', 'potted-monstera', 76, 1, 3, (unixepoch() - 30 * 86400) * 1000, (unixepoch() - 80 * 86400) * 1000),
-	('demo-donor', 'floor-lamp', 20, 1, 1, (unixepoch() - 10 * 86400) * 1000, (unixepoch() - 10 * 86400) * 1000),
-	('demo-donor', 'terracotta-rug', 15, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 110 * 86400) * 1000),
-	('demo-donor', 'side-table', 18, 1, 1, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 50 * 86400) * 1000),
+	('demo-donor', 'fireplace', 226, 1, 3, (unixepoch() - 20 * 86400) * 1000, (unixepoch() - 105 * 86400) * 1000),
+	('demo-donor', 'bed', 113, 1, 2, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 100 * 86400) * 1000),
+	('demo-donor', 'bookshelf', 75, 1, 2, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 80 * 86400) * 1000),
+	('demo-donor', 'table', 63, 1, 2, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 70 * 86400) * 1000),
+	('demo-donor', 'chair', 20, 1, 1, (unixepoch() - 10 * 86400) * 1000, (unixepoch() - 10 * 86400) * 1000),
+	('demo-donor', 'rug', 50, 1, 2, (unixepoch() - 3 * 86400) * 1000, (unixepoch() - 60 * 86400) * 1000),
+	('demo-donor', 'nightstand', 18, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 1 * 86400) * 1000),
 	('demo-donor', 'record-player', 30, 1, 1, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 2 * 86400) * 1000),
-	('demo-donor', 'sunset-print', 12, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 40 * 86400) * 1000),
-	('demo-donor', 'wall-clock', 10, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 70 * 86400) * 1000),
-	('demo-donor', 'bread-basket', 20, 1, 1, (unixepoch() - 2 * 86400) * 1000, (unixepoch() - 20 * 86400) * 1000),
-	('demo-donor', 'round-rug', 20, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 30 * 86400) * 1000),
-	('demo-donor', 'bean-bag', 25, 1, 1, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 45 * 86400) * 1000);
+	('demo-donor', 'book', 20, 1, 2, (unixepoch() - 1 * 86400) * 1000, (unixepoch() - 40 * 86400) * 1000),
+	('demo-donor', 'mug', 12, 1, 1, (unixepoch() - 5 * 86400) * 1000, (unixepoch() - 5 * 86400) * 1000);

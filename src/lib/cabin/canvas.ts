@@ -1,10 +1,12 @@
 /**
- * The cabin is a stack of full-canvas transparent layers (CANVAS × CANVAS): the room base, every
- * owned item and the mascot. Each item's artwork sits at its own fixed spot; items may overlap
- * (a record player on a table) and are ordered by their `z` (higher = in front).
- * See static/cabin/README.md.
+ * The cabin is a stack of sprites on a CANVAS_W × CANVAS_H canvas: the room base (floor and walls),
+ * every owned item at its own placement and Mochi. Items may overlap and are ordered by their `z`
+ * (higher = in front). Art comes from art/cozy-room via scripts/import-art.py; see
+ * static/cabin/README.md.
  */
-export const CANVAS = 2000;
+import { CANVAS_H, CANVAS_W, MOCHI, PLATTER, ROOM_BASE_URL, ROOM_BOX } from './art.js';
+
+export { CANVAS_H, CANVAS_W, PLATTER, ROOM_BASE_URL, ROOM_BOX };
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** One drawn item layer in the room. */
@@ -13,6 +15,7 @@ export type Layer = {
 	url: string;
 	name: string;
 	z: number;
+	/** Where the sprite is drawn on the canvas (it fills this box). */
 	box: Box;
 	/** Owned items in the user's room: level and next upgrade. */
 	upgrade?: import('#lib/domain.js').UpgradeState;
@@ -23,7 +26,8 @@ export type Layer = {
 };
 /** A one-off room animation: an item was just placed, or upgraded (from its previous art). */
 export type RoomFx =
-	{ id: string; kind: 'place' } | { id: string; kind: 'upgrade'; from: string; level: number };
+	| { id: string; kind: 'place' }
+	| { id: string; kind: 'upgrade'; from: { url: string; box: Box }; level: number };
 
 /** What a branded vinyl looks like: the NGO's colour and logo on the label. */
 export type VinylArt = {
@@ -36,11 +40,6 @@ export type VinylArt = {
 
 /** Item that plays vinyls (tapping it leads to the record player page). */
 export const RECORD_PLAYER_ID = 'record-player';
-/**
- * Platter of the record player art (centre and radii of its isometric ellipse, canvas px; the
- * same in every level). A vinyl on the player is drawn here. Update when the art moves.
- */
-export const PLATTER = { cx: 910, cy: 787.6, rx: 34, ry: 20 };
 export type ItemKind = 'wall' | 'rug' | 'floor';
 export const ITEM_KINDS: { id: ItemKind; label: string }[] = [
 	{ id: 'wall', label: 'Hangs on the wall' },
@@ -54,38 +53,58 @@ const Z_BASE: Record<ItemKind, number> = { wall: 0, rug: 5000, floor: 10000 };
 
 /**
  * Suggested layer order: wall items behind rugs behind standing items, and within a kind, items
- * lower on screen (closer to the viewer) in front. Keep in sync with scripts/measure-art.mjs.
+ * lower on screen (closer to the viewer) in front.
  */
 export function suggestedZ(kind: ItemKind, box: Box): number {
 	return Z_BASE[kind] + Math.round(box.y + box.h);
 }
 
-export const ROOM_BASE_URL = '/cabin/room-base.svg';
-export const MASCOT_URL = '/cabin/mascot.svg';
-export const MASCOT_BOX: Box = { x: 920, y: 1047, w: 160, h: 193 };
-export const MASCOT_Z = suggestedZ('floor', MASCOT_BOX);
-/** Area of the canvas the room occupies (used for the default view). */
-export const ROOM_BOX: Box = { x: 180, y: 300, w: 1640, h: 1400 };
+/** One level of an item's art: the sprite and where it is drawn (see the item_sprite table). */
+export type Sprite = {
+	level: number;
+	url: string;
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	/** Items on a parent: shift per parent level, so it stays on the parent's surface. */
+	offsets?: Record<string, [number, number]> | null;
+};
+
+/**
+ * Art for an item at a level (the highest sprite up to that level) and its box, shifted onto its
+ * parent's surface when the parent is at `parentLevel`.
+ */
+export function spriteAt(
+	sprites: Sprite[],
+	level: number,
+	parentLevel?: number | null
+): { url: string; box: Box } | null {
+	const s = sprites.filter((x) => x.level <= level).sort((a, b) => b.level - a.level)[0];
+	if (!s) return null;
+	const [dx, dy] = (parentLevel != null && s.offsets?.[String(parentLevel)]) || [0, 0];
+	return { url: s.url, box: { x: s.x + dx, y: s.y + dy, w: s.w, h: s.h } };
+}
+
+/** Mochi (the plush) sits on the bed when there is one, otherwise on the floor. */
+export const MOCHI_ID = '__mochi';
+export const BED_ID = 'bed';
+export function mochiLayer(layers: Pick<Layer, 'id' | 'upgrade'>[]): Layer {
+	const bed = layers.find((l) => l.id === BED_ID);
+	const level = bed ? (bed.upgrade?.level ?? 1) : 0;
+	const spot = MOCHI.bed[level] ?? (bed ? MOCHI.bed[1] : MOCHI.floor);
+	return {
+		id: MOCHI_ID,
+		name: 'Mochi',
+		url: spot.url,
+		box: spot.box,
+		z: bed ? MOCHI.bedZ : MOCHI.floorZ
+	};
+}
 
 /** Box as percentages of the canvas, for absolute positioning. */
 export function boxStyle(b: Box, pad = 0): string {
-	const p = (n: number) => `${(n / CANVAS) * 100}%`;
-	return `left:${p(b.x - pad)};top:${p(b.y - pad)};width:${p(b.w + 2 * pad)};height:${p(b.h + 2 * pad)}`;
+	const px = (n: number) => `${(n / CANVAS_W) * 100}%`;
+	const py = (n: number) => `${(n / CANVAS_H) * 100}%`;
+	return `left:${px(b.x - pad)};top:${py(b.y - pad)};width:${px(b.w + 2 * pad)};height:${py(b.h + 2 * pad)}`;
 }
-
-/** Background style that crops a full-canvas layer down to a box (square thumbnail). */
-export function cropStyle(url: string, b: Box): string {
-	const side = Math.min(CANVAS - 1, Math.max(b.w, b.h) * 1.15);
-	const scale = CANVAS / side;
-	const cx = b.x + b.w / 2;
-	const cy = b.y + b.h / 2;
-	const pos = (c: number) => Math.max(0, Math.min(1, (c - side / 2) / (CANVAS - side))) * 100;
-	return `background-image:url("${url}");background-size:${scale * 100}%;background-position:${pos(cx)}% ${pos(cy)}%;background-repeat:no-repeat`;
-}
-
-export const itemBox = (i: { boxX: number; boxY: number; boxW: number; boxH: number }): Box => ({
-	x: i.boxX,
-	y: i.boxY,
-	w: i.boxW,
-	h: i.boxH
-});

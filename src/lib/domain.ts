@@ -178,9 +178,13 @@ export const UPGRADE_FACTORS = [1.5, 2.5] as const;
 /** Build period in days after reaching level 1 (purchase) and level 2 before the next upgrade. */
 export const BUILD_DAYS = [3, 7] as const;
 
-/** Highest level an item can reach, given which upgrade layers exist. */
-export const maxLevel = (i: { layerUrl2?: string | null; layerUrl3?: string | null }) =>
-	!i.layerUrl2 ? 1 : !i.layerUrl3 ? 2 : 3;
+/** Highest level an item can reach, given its art per level (levels 1, 2, … without gaps). */
+export function maxLevel(sprites: { level: number }[]): number {
+	const levels = new Set(sprites.map((s) => s.level));
+	let level = 1;
+	while (level < MAX_LEVEL && levels.has(level + 1)) level++;
+	return level;
+}
 
 export const upgradeCost = (price: number, toLevel: 2 | 3) =>
 	Math.round(price * UPGRADE_FACTORS[toLevel - 2]);

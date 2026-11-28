@@ -11,7 +11,7 @@
 
 <svelte:head><title>Log in · Charity Cabin</title></svelte:head>
 
-<img src="/cabin/hero.svg" alt="" class="mx-auto -mt-2 mb-6 w-56" />
+<img src="/cabin/hero.webp" alt="" class="mx-auto -mt-2 mb-6 w-56" />
 <h1 class="text-3xl">Welcome back</h1>
 <p class="mt-1 mb-6 text-mocha">Your cabin missed you.</p>
 

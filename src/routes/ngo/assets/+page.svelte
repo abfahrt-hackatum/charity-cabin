@@ -4,7 +4,6 @@
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ItemThumb from '#lib/components/ItemThumb.svelte';
-	import { itemBox } from '#lib/cabin/canvas.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -30,13 +29,7 @@
 					!item.active && 'opacity-60'
 				]}
 			>
-				<ItemThumb
-					layerUrl={item.layerUrl}
-					thumbUrl={item.thumbUrl}
-					box={itemBox(item)}
-					class="aspect-[4/3]"
-					name={item.name}
-				/>
+				<ItemThumb url={item.url} thumbUrl={item.thumbUrl} class="aspect-[4/3]" name={item.name} />
 				<p class="mt-2 leading-tight font-bold">{item.name}</p>
 				<p class="mt-1 flex items-center gap-1 text-sm text-mocha">
 					<Icon name="calendar" size={15} />

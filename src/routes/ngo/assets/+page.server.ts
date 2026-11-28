@@ -1,5 +1,6 @@
 import { and, asc, count, eq, isNotNull } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.js';
+import { getSprites } from '#lib/server/account.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent }) => {
@@ -11,5 +12,12 @@ export const load: PageServerLoad = async ({ parent }) => {
 		.where(and(eq(schema.item.ngoId, ngo.id), isNotNull(schema.item.requiredMonths)))
 		.groupBy(schema.item.id)
 		.orderBy(asc(schema.item.requiredMonths));
-	return { items: items.map((r) => ({ ...r.item, owners: r.owners })) };
+	const sprites = await getSprites();
+	return {
+		items: items.map((r) => ({
+			...r.item,
+			url: sprites.get(r.item.id)?.[0]?.url ?? '',
+			owners: r.owners
+		}))
+	};
 };

@@ -328,7 +328,7 @@
 						action="?/upgrade"
 						class="w-full"
 						use:enhance={() => {
-							const from = selected.url;
+							const from = { url: selected.url, box: selected.box };
 							upgrading = true;
 							upgradeError = null;
 							return async ({ update, result }) => {

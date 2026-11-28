@@ -15,7 +15,13 @@ import {
 } from '#lib/domain.js';
 import { db, schema } from './db';
 import type { Item, User } from './db/schema';
-import { itemBox, RECORD_PLAYER_ID, type Box, type VinylArt } from '#lib/cabin/canvas.js';
+import {
+	RECORD_PLAYER_ID,
+	spriteAt,
+	type Box,
+	type Sprite,
+	type VinylArt
+} from '#lib/cabin/canvas.js';
 
 const MAX_MONTHS_PER_SYNC = 240;
 
@@ -190,73 +196,94 @@ export type NgoExclusiveInfo = {
 	requiredMonths: number;
 };
 
-/** Layer art for an item at a level (falls back to the highest available level below). */
-export function layerUrlFor(i: Item, level: number): string {
-	if (level >= 3 && i.layerUrl3) return i.layerUrl3;
-	if (level >= 2 && i.layerUrl2) return i.layerUrl2;
-	return i.layerUrl;
+/** Art of every item, by item id (levels in ascending order). */
+export async function getSprites(): Promise<Map<string, Sprite[]>> {
+	const rows = await db.select().from(schema.itemSprite).orderBy(asc(schema.itemSprite.level));
+	const byItem = new Map<string, Sprite[]>();
+	for (const { itemId, ...sprite } of rows) {
+		const list = byItem.get(itemId) ?? [];
+		list.push(sprite);
+		byItem.set(itemId, list);
+	}
+	return byItem;
 }
 
-export const toLayer = (i: Item): RoomLayer => ({
-	id: i.id,
-	url: i.layerUrl,
-	name: i.name,
-	z: i.z,
-	box: itemBox(i)
-});
+/**
+ * An item drawn at a level. Items resting on a parent move with the parent's art: `parentLevel`
+ * is the level the parent is drawn at.
+ */
+export function toLayer(
+	i: Item,
+	sprites: Sprite[],
+	level = 1,
+	parentLevel?: number | null
+): RoomLayer | null {
+	const art = spriteAt(sprites, level, parentLevel);
+	return art && { id: i.id, name: i.name, z: i.z, ...art };
+}
 
-/** All active catalog items as layers (NGO studio preview). */
+/** All active catalog items as layers at level 1 (NGO studio preview). */
 export async function getCatalogLayers(): Promise<RoomLayer[]> {
-	const items = await db.select().from(schema.item).where(eq(schema.item.active, true));
-	return items.map(toLayer);
+	const [items, sprites] = await Promise.all([
+		db.select().from(schema.item).where(eq(schema.item.active, true)),
+		getSprites()
+	]);
+	return items
+		.map((i) => toLayer(i, sprites.get(i.id) ?? [], 1, i.parentId ? 1 : null))
+		.filter((l): l is RoomLayer => !!l);
 }
 
 /** Everything the donor owns, drawn in the room (sorted by the Room component). */
 export async function getRoomLayers(user: User): Promise<RoomLayer[]> {
-	const [owned, onPlayer] = await Promise.all([getOwnedItems(user.id), vinylOnPlayer(user)]);
+	const [owned, onPlayer, sprites] = await Promise.all([
+		getOwnedItems(user.id),
+		vinylOnPlayer(user),
+		getSprites()
+	]);
 	const now = virtualNow(user.timeOffsetDays);
 	const ngoIds = [...new Set(owned.map((o) => o.item.ngoId).filter((x): x is string => !!x))];
 	const ngos = ngoIds.length
 		? await db.select().from(schema.ngo).where(inArray(schema.ngo.id, ngoIds))
 		: [];
 	const ngoById = new Map(ngos.map((n) => [n.id, n]));
+	const levelOf = new Map(owned.map((o) => [o.item.id, o.level]));
 	return owned
-		.filter((o) => o.placed)
-		.map((o) => {
+		.filter((o) => o.placed && (!o.item.parentId || levelOf.has(o.item.parentId)))
+		.flatMap((o): RoomLayer[] => {
+			const art = sprites.get(o.item.id) ?? [];
+			const layer = toLayer(o.item, art, o.level, levelOf.get(o.item.parentId ?? ''));
+			if (!layer) return [];
 			const ngo = o.item.ngoId ? ngoById.get(o.item.ngoId) : undefined;
-			return {
-				o,
-				exclusive:
-					ngo && o.item.requiredMonths
-						? {
-								ngoName: ngo.shortName,
-								color: ngo.color,
-								logoUrl: ngo.logoUrl,
-								requiredMonths: o.item.requiredMonths
-							}
-						: undefined
-			};
-		})
-		.map(({ o, exclusive }) => ({
-			...toLayer(o.item),
-			exclusive,
-			...(o.item.id === RECORD_PLAYER_ID ? { vinyl: onPlayer } : {}),
-			url: layerUrlFor(o.item, o.level),
-			upgrade: upgradeState(
+			return [
 				{
-					level: o.level,
-					levelSince: (o.levelSince ?? o.createdAt).getTime(),
-					price: o.item.price,
-					maxLevel: maxLevel(o.item)
-				},
-				now
-			)
-		}));
+					...layer,
+					exclusive:
+						ngo && o.item.requiredMonths
+							? {
+									ngoName: ngo.shortName,
+									color: ngo.color,
+									logoUrl: ngo.logoUrl,
+									requiredMonths: o.item.requiredMonths
+								}
+							: undefined,
+					...(o.item.id === RECORD_PLAYER_ID ? { vinyl: onPlayer } : {}),
+					upgrade: upgradeState(
+						{
+							level: o.level,
+							levelSince: (o.levelSince ?? o.createdAt).getTime(),
+							price: o.item.price,
+							maxLevel: maxLevel(art)
+						},
+						now
+					)
+				}
+			];
+		});
 }
 
 /** Catalog with ownership, availability and loyalty state for a user. */
 export async function getCatalog(user: User) {
-	const [items, owned, months, allocs] = await Promise.all([
+	const [items, owned, months, allocs, sprites] = await Promise.all([
 		db
 			.select()
 			.from(schema.item)
@@ -264,7 +291,8 @@ export async function getCatalog(user: User) {
 			.orderBy(asc(schema.item.sort), asc(schema.item.createdAt)),
 		getOwnedItems(user.id),
 		monthsPerNgo(user.id),
-		getAllocations(user.id)
+		getAllocations(user.id),
+		getSprites()
 	]);
 	const ngoIds = [...new Set(items.map((i) => i.ngoId).filter((x): x is string => !!x))];
 	const ngos = ngoIds.length
@@ -272,6 +300,7 @@ export async function getCatalog(user: User) {
 		: [];
 	const ngoById = new Map(ngos.map((n) => [n.id, n]));
 	const ownedIds = new Set(owned.map((o) => o.item.id));
+	const levelOf = new Map(owned.map((o) => [o.item.id, o.level]));
 	const supported = new Set(allocs.filter((a) => a.percent > 0).map((a) => a.ngoId));
 	return (
 		items
@@ -293,8 +322,12 @@ export async function getCatalog(user: User) {
 						: null;
 				const owned = ownedIds.has(item.id);
 				const parentMissing = !!item.parentId && !ownedIds.has(item.parentId);
+				const art = sprites.get(item.id) ?? [];
 				return {
 					...item,
+					/** Level-1 art, placed on the parent at the level the donor has it. */
+					art: spriteAt(art, 1, item.parentId ? (levelOf.get(item.parentId) ?? 1) : null),
+					levels: maxLevel(art),
 					owned,
 					/** Can be offered in the shop right now. */
 					available: !owned && !parentMissing && (!loyalty || loyalty.unlocked),
@@ -303,6 +336,7 @@ export async function getCatalog(user: User) {
 			})
 			// only exclusives of NGOs the user supports (now or in the past) or already owns
 			.filter((i) => !i.loyalty || i.loyalty.supporting || i.loyalty.months > 0 || i.owned)
+			.filter((i): i is typeof i & { art: { url: string; box: Box } } => !!i.art)
 	);
 }
 

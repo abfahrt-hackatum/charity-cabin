@@ -9,3 +9,6 @@ bun.lockb
 /static/
 worker-configuration.d.ts
 drizzle/
+
+# art pack as delivered (re-exported by its editor)
+/art/cozy-room/

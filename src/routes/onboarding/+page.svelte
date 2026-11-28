@@ -8,7 +8,7 @@
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
 	import Glimmer from '#lib/components/Glimmer.svelte';
-	import { MASCOT_URL, ROOM_BASE_URL } from '#lib/cabin/canvas.js';
+	import { ROOM_BASE_URL } from '#lib/cabin/canvas.js';
 	import { MIN_WELCOME_GIFT, normalisePercents } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
@@ -114,7 +114,6 @@
 	<title>Set up your cabin · Charity Cabin</title>
 	<!-- the cabin comes right after "Start donating": have its art ready -->
 	<link rel="prefetch" href={ROOM_BASE_URL} as="image" />
-	<link rel="prefetch" href={MASCOT_URL} as="image" />
 </svelte:head>
 
 {#snippet logo(id: string)}
