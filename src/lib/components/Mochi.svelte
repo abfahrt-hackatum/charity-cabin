@@ -174,7 +174,9 @@
 		const dx = ((f0.x - f1.x) / toBox.w) * 100;
 		const dy = ((f0.y - f1.y) / toBox.h) * 100;
 		const s = from.w / toBox.w;
-		const lift = ((Math.abs(f1.y - f0.y) / 2 + 22 + 70 * size) / toBox.h) * 100;
+		// arc peak above the higher end; leaps up (onto the bed) only clear it a little
+		const above = (22 + 70 * size) * (f1.y < f0.y - 40 ? 0.35 : 1);
+		const lift = ((Math.abs(f1.y - f0.y) / 2 + above) / toBox.h) * 100;
 		const flight = [
 			w.animate([{ transform: `translate(${dx}%, ${dy}%) scale(${s})` }, { transform: 'none' }], {
 				duration: ms,
