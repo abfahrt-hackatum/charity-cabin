@@ -16,6 +16,7 @@
 	import GlimmerPill from '#lib/components/GlimmerPill.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import Room from '#lib/components/Room.svelte';
+	import type { RoomFx } from '#lib/cabin/canvas.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,6 +27,8 @@
 	let selectedId = $state<string | null>(null);
 	let upgrading = $state(false);
 	let upgradeError = $state<string | null>(null);
+	/** Placement / upgrade animation in the room. */
+	let fx = $state<RoomFx | null>(null);
 	const selected = $derived(data.layers.find((l) => l.id === selectedId) ?? null);
 	// uncollected glimmers count too: upgrading collects them first
 	const balance = $derived(data.wallet.spendable);
@@ -46,6 +49,12 @@
 		highlight = null;
 		await tick();
 		highlight = id;
+	}
+	/** Restart the room animation even for the same item. */
+	async function play(next: RoomFx) {
+		fx = null;
+		await tick();
+		fx = next;
 	}
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -85,6 +94,7 @@
 		const item = placed ? data.layers.find((l) => l.id === placed) : undefined;
 		if (item) {
 			highlight = item.id;
+			void play({ id: item.id, kind: 'place' });
 			showToast(`${item.name} is now in your cabin`, 4000);
 		} else if (params.has('welcome')) {
 			showToast(
@@ -116,6 +126,7 @@
 		onselect={toggle}
 		selected={selectedId}
 		budget={balance}
+		{fx}
 	/>
 
 	<header
@@ -282,6 +293,7 @@
 						action="?/upgrade"
 						class="w-full"
 						use:enhance={() => {
+							const from = selected.url;
 							upgrading = true;
 							upgradeError = null;
 							return async ({ update, result }) => {
@@ -291,9 +303,15 @@
 									result.type === 'success' || result.type === 'failure' ? result.data : undefined;
 								if (result.type === 'success' && typeof d?.upgraded === 'string') {
 									const name = typeof d.name === 'string' ? d.name : 'Item';
+									const level = Number(d.level);
 									select(null);
 									void glow(d.upgraded);
-									showToast(`${name} upgraded to level ${Number(d.level)}!`);
+									void play({ id: d.upgraded, kind: 'upgrade', from, level });
+									// let the camera arrive and the new look pop in first
+									setTimeout(
+										() => showToast(`${name} upgraded to level ${level}!`),
+										prefersReducedMotion.current ? 0 : 1300
+									);
 								} else if (result.type === 'failure') {
 									upgradeError =
 										typeof d?.upgradeError === 'string' ? d.upgradeError : 'Upgrade failed.';

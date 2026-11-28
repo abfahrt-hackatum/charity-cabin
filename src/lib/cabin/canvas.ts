@@ -19,7 +19,11 @@ export type Layer = {
 	/** NGO loyalty items: where it comes from and what unlocked it. */
 	exclusive?: { ngoName: string; color: string; logoUrl: string | null; requiredMonths: number };
 };
-export type ItemKind = 'wall' | 'rug' | 'floor';
+/** A one-off room animation: an item was just placed, or upgraded (from its previous art). */
+export type RoomFx =
+	| { id: string; kind: 'place' }
+	| { id: string; kind: 'upgrade'; from: string; level: number };
+export type ItemKind ='wall' | 'rug' | 'floor';
 export const ITEM_KINDS: { id: ItemKind; label: string }[] = [
 	{ id: 'wall', label: 'Hangs on the wall' },
 	{ id: 'rug', label: 'Lies flat on the floor (rug)' },
