@@ -560,6 +560,8 @@
 		font-size: 26px;
 		font-weight: 700;
 		white-space: nowrap;
+		/* sits over the phone top for a few seconds: never block taps there */
+		pointer-events: none;
 	}
 	kbd {
 		margin: 0 6px 0 18px;

@@ -51,6 +51,8 @@
 		clearTimeout(hideTimer);
 		showInterlude = !!interlude;
 		minUntil = interlude ? Date.now() + (prefersReducedMotion.current ? 900 : INTERLUDE_MS) : 0;
+		// never hide the app for long, even when its load event does not come
+		hideTimer = setTimeout(() => (loading = false), Math.max(0, minUntil - Date.now()) + 5000);
 	});
 
 	/** Month names from "N months ago" up to this month, for the calendar pages. */
@@ -159,8 +161,6 @@
 	}
 	.spot-hero {
 		transform: translate(1240px, 96px) rotate(3deg);
-		/* decoration on the title / end slide: a stray click or scroll must not move the cabin */
-		pointer-events: none;
 	}
 	.spot-hidden {
 		transform: translate(200px, 1200px) rotate(-4deg);
@@ -190,6 +190,8 @@
 		text-align: center;
 		background: var(--color-cream);
 		color: var(--color-cocoa);
+		/* the phone stays usable at any moment: taps go through to the app underneath */
+		pointer-events: none;
 	}
 	.calendar {
 		position: relative;
