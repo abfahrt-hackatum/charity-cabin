@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { cubicOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { fly } from 'svelte/transition';
 	import Button from '#lib/components/Button.svelte';
 	import NgoLogo from '#lib/components/NgoLogo.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
@@ -36,6 +39,15 @@
 	let amount = $state(10);
 	let custom = $state('');
 	let busy = $state(false);
+
+	/** Each step slides in from the side we move to (forward: from the right). */
+	let shownStep = 0;
+	function stepIn(node: Element) {
+		const dir = step >= shownStep ? 1 : -1;
+		shownStep = step;
+		const reduce = prefersReducedMotion.current;
+		return fly(node, { x: reduce ? 0 : 36 * dir, duration: reduce ? 120 : 320, easing: cubicOut });
+	}
 
 	// every step is a new screen: start it at the top, not where the last one was scrolled to
 	$effect(() => {
@@ -141,197 +153,205 @@
 		</span>
 	</header>
 
-	{#if step === 0}
-		<h1 class="text-3xl">What do you care about?</h1>
-		<p class="mt-2 mb-6 text-mocha">Pick at least one cause. We’ll find four NGOs that match.</p>
-		{#if data.paymentError}
-			<p class="-mt-3 mb-6 font-bold text-clay" role="alert">
-				The payment did not go through. Nothing was charged, please try again.
-			</p>
-		{/if}
-		<div class="grid grid-cols-2 gap-3">
-			{#each data.categories as c (c.id)}
-				{@const on = causes.includes(c.id)}
-				<button
-					type="button"
-					class={[
-						'relative flex flex-col items-start gap-3 rounded-[18px] border-2 p-4 text-left transition',
-						on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
-					]}
-					aria-pressed={on}
-					onclick={() => (causes = toggle(causes, c.id))}
-				>
-					<span
-						class="grid h-11 w-11 place-items-center rounded-xl text-cocoa"
-						style:background={TINTS[c.id] ?? '#FBE9D4'}
-					>
-						<Icon name={c.icon as IconName} size={22} />
-					</span>
-					<span class="font-heading text-lg leading-tight font-semibold">{c.name}</span>
-					{#if on}
-						<span
-							class="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full bg-clay text-white"
-						>
-							<Icon name="check" size={16} stroke={3} />
-						</span>
-					{/if}
-				</button>
-			{/each}
-		</div>
-	{:else if step === 1}
-		<h1 class="text-3xl">Your {matches.length === MATCHES ? 'four ' : ''}matches</h1>
-		<p class="mt-2 mb-6 text-mocha">
-			{#if causeNames.length}Based on {listNames(causeNames)}.{/if}
-			Keep the ones you want to support.
-		</p>
-		<div class="flex flex-col gap-3">
-			{#each matches as id (id)}
-				{@const ngo = ngoById.get(id)}
-				{@const on = kept.includes(id)}
-				{#if ngo}
-					<button
-						type="button"
-						class={[
-							'flex items-center gap-4 rounded-[18px] border-2 p-4 text-left transition',
-							on ? 'border-clay bg-card' : 'border-line bg-[#FBF1E4]'
-						]}
-						aria-pressed={on}
-						onclick={() => (kept = toggle(kept, id))}
-					>
-						{@render logo(id)}
-						<span class="min-w-0 flex-1">
-							<span class="block font-heading text-lg leading-tight font-semibold">
-								{ngo.shortName}
-							</span>
-							<span class="mt-1 block text-sm leading-snug text-mocha">{ngo.tagline}</span>
-							<span
-								class="mt-2 inline-block rounded-full border-2 border-line bg-cream px-2.5 py-0.5 text-xs font-bold text-mocha"
-							>
-								{categoryById.get(ngo.categoryId)?.name}
-							</span>
-						</span>
-						<span
-							class={[
-								'grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 transition',
-								on ? 'border-clay bg-clay text-white' : 'border-line bg-white'
-							]}
-						>
-							{#if on}<Icon name="check" size={18} stroke={3} />{/if}
-						</span>
-					</button>
+	{#key step}
+		<div in:stepIn>
+			{#if step === 0}
+				<h1 class="text-3xl">What do you care about?</h1>
+				<p class="mt-2 mb-6 text-mocha">
+					Pick at least one cause. We’ll find four NGOs that match.
+				</p>
+				{#if data.paymentError}
+					<p class="-mt-3 mb-6 font-bold text-clay" role="alert">
+						The payment did not go through. Nothing was charged, please try again.
+					</p>
 				{/if}
-			{/each}
-		</div>
-		{#if more.length}
-			{#if showMore}
-				<h2 class="mt-8 mb-3 text-xl">More for your causes</h2>
-				<ul class="flex flex-col gap-2">
-					{#each more as ngo (ngo.id)}
-						<li>
+				<div class="grid grid-cols-2 gap-3">
+					{#each data.categories as c (c.id)}
+						{@const on = causes.includes(c.id)}
+						<button
+							type="button"
+							class={[
+								'relative flex flex-col items-start gap-3 rounded-[18px] border-2 p-4 text-left transition',
+								on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
+							]}
+							aria-pressed={on}
+							onclick={() => (causes = toggle(causes, c.id))}
+						>
+							<span
+								class="grid h-11 w-11 place-items-center rounded-xl text-cocoa"
+								style:background={TINTS[c.id] ?? '#FBE9D4'}
+							>
+								<Icon name={c.icon as IconName} size={22} />
+							</span>
+							<span class="font-heading text-lg leading-tight font-semibold">{c.name}</span>
+							{#if on}
+								<span
+									class="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full bg-clay text-white"
+								>
+									<Icon name="check" size={16} stroke={3} />
+								</span>
+							{/if}
+						</button>
+					{/each}
+				</div>
+			{:else if step === 1}
+				<h1 class="text-3xl">Your {matches.length === MATCHES ? 'four ' : ''}matches</h1>
+				<p class="mt-2 mb-6 text-mocha">
+					{#if causeNames.length}Based on {listNames(causeNames)}.{/if}
+					Keep the ones you want to support.
+				</p>
+				<div class="flex flex-col gap-3">
+					{#each matches as id (id)}
+						{@const ngo = ngoById.get(id)}
+						{@const on = kept.includes(id)}
+						{#if ngo}
 							<button
 								type="button"
-								class="flex w-full items-center gap-3 rounded-[18px] border-2 border-line bg-card p-3 text-left"
-								onclick={() => {
-									matches = [...matches, ngo.id];
-									kept = [...kept, ngo.id];
-								}}
+								class={[
+									'flex items-center gap-4 rounded-[18px] border-2 p-4 text-left transition',
+									on ? 'border-clay bg-card' : 'border-line bg-[#FBF1E4]'
+								]}
+								aria-pressed={on}
+								onclick={() => (kept = toggle(kept, id))}
 							>
-								{@render logo(ngo.id)}
+								{@render logo(id)}
 								<span class="min-w-0 flex-1">
-									<span class="block font-heading leading-tight font-semibold">
+									<span class="block font-heading text-lg leading-tight font-semibold">
 										{ngo.shortName}
 									</span>
-									<span class="block truncate text-sm text-mocha">{ngo.tagline}</span>
+									<span class="mt-1 block text-sm leading-snug text-mocha">{ngo.tagline}</span>
+									<span
+										class="mt-2 inline-block rounded-full border-2 border-line bg-cream px-2.5 py-0.5 text-xs font-bold text-mocha"
+									>
+										{categoryById.get(ngo.categoryId)?.name}
+									</span>
 								</span>
-								<span class="sr-only">Add</span>
-								<Icon name="plus" size={20} class="shrink-0 text-clay" />
+								<span
+									class={[
+										'grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 transition',
+										on ? 'border-clay bg-clay text-white' : 'border-line bg-white'
+									]}
+								>
+									{#if on}<Icon name="check" size={18} stroke={3} />{/if}
+								</span>
 							</button>
-						</li>
+						{/if}
 					{/each}
-				</ul>
-			{:else}
-				<button
-					type="button"
-					class="mx-auto mt-5 flex items-center gap-1.5 font-bold text-clay"
-					onclick={() => (showMore = true)}
-				>
-					<Icon name="plus" size={18} /> Show {more.length} more for your causes
-				</button>
-			{/if}
-		{/if}
-	{:else if step === 2}
-		<h1 class="text-3xl">Share your 100%</h1>
-		<p class="mt-2 mb-6 text-mocha">
-			{#if chosen.length > 1}
-				Drag a slider and the others adjust, so it always adds up to 100%.
-			{:else}
-				All of your donation goes to {ngoById.get(chosen[0])?.shortName}.
-			{/if}
-		</p>
-		<SplitSliders rows={splitRows} bind:shares />
-	{:else}
-		<h1 class="text-3xl">How much each month?</h1>
-		<p class="mt-2 text-mocha">Pick an amount. You can change or pause it anytime.</p>
-		<p class="mt-6 text-center font-heading text-7xl leading-none font-semibold tabular-nums">
-			€{monthly}
-		</p>
-		<p class="mt-2 mb-6 text-center font-bold text-mocha">per month</p>
-		<div class="grid grid-cols-4 gap-2.5">
-			{#each PRESETS as p (p)}
-				{@const on = !custom && amount === p}
-				<button
-					type="button"
-					class={[
-						'rounded-2xl border-2 py-3.5 font-heading text-xl font-semibold transition',
-						on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
-					]}
-					aria-pressed={on}
-					onclick={() => {
-						amount = p;
-						custom = '';
-					}}
-				>
-					€{p}
-				</button>
-			{/each}
-		</div>
-		<label
-			class={[
-				'mt-3 flex items-center gap-2 rounded-2xl border-2 bg-card py-1.5 pr-2 pl-5 transition',
-				custom ? 'border-clay' : 'border-line'
-			]}
-		>
-			<span class="flex-1 font-bold text-mocha">Other amount</span>
-			<span class="font-heading font-semibold">€</span>
-			<input
-				type="number"
-				min="1"
-				max="1000"
-				inputmode="numeric"
-				placeholder="–"
-				bind:value={custom}
-				class="w-20 border-0! bg-transparent! text-right font-heading text-lg font-semibold focus:ring-0"
-			/>
-		</label>
-
-		<div class="mt-3 card rounded-[18px] p-5">
-			<p class="mb-3 text-sm font-extrabold tracking-widest text-mocha uppercase">Where it goes</p>
-			<ul class="flex flex-col gap-2.5">
-				{#each chosen as id, i (id)}
-					{@const ngo = ngoById.get(id)}
-					{#if ngo && shares[i] > 0}
-						<li class="flex items-center gap-3">
-							<span class="h-3 w-3 shrink-0 rounded-full" style:background={ngo.color}></span>
-							<span class="min-w-0 flex-1 truncate font-semibold">
-								{ngo.shortName} <span class="text-mocha">· {shares[i]}%</span>
-							</span>
-							<span class="font-bold tabular-nums">{euro((monthly * shares[i]) / 100)}</span>
-						</li>
+				</div>
+				{#if more.length}
+					{#if showMore}
+						<h2 class="mt-8 mb-3 text-xl">More for your causes</h2>
+						<ul class="flex flex-col gap-2">
+							{#each more as ngo (ngo.id)}
+								<li>
+									<button
+										type="button"
+										class="flex w-full items-center gap-3 rounded-[18px] border-2 border-line bg-card p-3 text-left"
+										onclick={() => {
+											matches = [...matches, ngo.id];
+											kept = [...kept, ngo.id];
+										}}
+									>
+										{@render logo(ngo.id)}
+										<span class="min-w-0 flex-1">
+											<span class="block font-heading leading-tight font-semibold">
+												{ngo.shortName}
+											</span>
+											<span class="block truncate text-sm text-mocha">{ngo.tagline}</span>
+										</span>
+										<span class="sr-only">Add</span>
+										<Icon name="plus" size={20} class="shrink-0 text-clay" />
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<button
+							type="button"
+							class="mx-auto mt-5 flex items-center gap-1.5 font-bold text-clay"
+							onclick={() => (showMore = true)}
+						>
+							<Icon name="plus" size={18} /> Show {more.length} more for your causes
+						</button>
 					{/if}
-				{/each}
-			</ul>
+				{/if}
+			{:else if step === 2}
+				<h1 class="text-3xl">Share your 100%</h1>
+				<p class="mt-2 mb-6 text-mocha">
+					{#if chosen.length > 1}
+						Drag a slider and the others adjust, so it always adds up to 100%.
+					{:else}
+						All of your donation goes to {ngoById.get(chosen[0])?.shortName}.
+					{/if}
+				</p>
+				<SplitSliders rows={splitRows} bind:shares />
+			{:else}
+				<h1 class="text-3xl">How much each month?</h1>
+				<p class="mt-2 text-mocha">Pick an amount. You can change or pause it anytime.</p>
+				<p class="mt-6 text-center font-heading text-7xl leading-none font-semibold tabular-nums">
+					€{monthly}
+				</p>
+				<p class="mt-2 mb-6 text-center font-bold text-mocha">per month</p>
+				<div class="grid grid-cols-4 gap-2.5">
+					{#each PRESETS as p (p)}
+						{@const on = !custom && amount === p}
+						<button
+							type="button"
+							class={[
+								'rounded-2xl border-2 py-3.5 font-heading text-xl font-semibold transition',
+								on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
+							]}
+							aria-pressed={on}
+							onclick={() => {
+								amount = p;
+								custom = '';
+							}}
+						>
+							€{p}
+						</button>
+					{/each}
+				</div>
+				<label
+					class={[
+						'mt-3 flex items-center gap-2 rounded-2xl border-2 bg-card py-1.5 pr-2 pl-5 transition',
+						custom ? 'border-clay' : 'border-line'
+					]}
+				>
+					<span class="flex-1 font-bold text-mocha">Other amount</span>
+					<span class="font-heading font-semibold">€</span>
+					<input
+						type="number"
+						min="1"
+						max="1000"
+						inputmode="numeric"
+						placeholder="–"
+						bind:value={custom}
+						class="w-20 border-0! bg-transparent! text-right font-heading text-lg font-semibold focus:ring-0"
+					/>
+				</label>
+
+				<div class="mt-3 card rounded-[18px] p-5">
+					<p class="mb-3 text-sm font-extrabold tracking-widest text-mocha uppercase">
+						Where it goes
+					</p>
+					<ul class="flex flex-col gap-2.5">
+						{#each chosen as id, i (id)}
+							{@const ngo = ngoById.get(id)}
+							{#if ngo && shares[i] > 0}
+								<li class="flex items-center gap-3">
+									<span class="h-3 w-3 shrink-0 rounded-full" style:background={ngo.color}></span>
+									<span class="min-w-0 flex-1 truncate font-semibold">
+										{ngo.shortName} <span class="text-mocha">· {shares[i]}%</span>
+									</span>
+									<span class="font-bold tabular-nums">{euro((monthly * shares[i]) / 100)}</span>
+								</li>
+							{/if}
+						{/each}
+					</ul>
+				</div>
+			{/if}
 		</div>
-	{/if}
+	{/key}
 
 	<footer class="sticky bottom-0 mt-auto bg-cream pt-6 pb-6">
 		{#if step === 0}

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import './layout.css';
 	import { onMount } from 'svelte';
-	import { goto, preloadCode } from '$app/navigation';
+	import { goto, onNavigate, preloadCode } from '$app/navigation';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -9,6 +10,19 @@
 
 	/** The pages a donor moves between: their code is fetched while the browser is idle. */
 	const MAIN_PAGES = ['/(app)/room', '/(app)/shop', '/(app)/impact', '/(app)/settings'] as const;
+
+	// Page changes cross-fade (view transitions), instead of the new page snapping in. The data is
+	// already loaded at this point, so this never delays a navigation.
+	onNavigate((navigation) => {
+		if (!document.startViewTransition || prefersReducedMotion.current) return;
+		if (navigation.from?.url.pathname === navigation.to?.url.pathname) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+		});
+	});
 
 	onMount(() => {
 		const warm = () => MAIN_PAGES.forEach((p) => void preloadCode(p).catch(() => {}));
