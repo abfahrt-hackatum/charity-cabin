@@ -7,6 +7,7 @@
 		ROOM_BOX,
 		boxStyle,
 		mochiLayer,
+		BED_ID,
 		type Box,
 		type Layer,
 		type RoomFx
@@ -14,6 +15,7 @@
 	import { tick, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from './Glimmer.svelte';
+	import Mochi from './Mochi.svelte';
 	import UpgradeBadge from './UpgradeBadge.svelte';
 	import Vinyl from './Vinyl.svelte';
 	import ZoomPan from './ZoomPan.svelte';
@@ -147,7 +149,7 @@
 		)
 	);
 
-	/** Mochi: on the bed, or on the floor without one. */
+	/** Mochi's resting spot: on the bed, or on the floor without one (Mochi itself wanders). */
 	const mochi = $derived(mochiLayer(layers));
 
 	/** Badge spot: the centre of the item, or below Mochi when Mochi sits on that spot. */
@@ -192,18 +194,18 @@
 		return candidates.find((l) => opaqueAt(imgs[l.id], l.box, x, y)) ?? null;
 	}
 
-	const stack = $derived(
-		[...layers.map((l) => ({ ...l, mascot: false })), { ...mochi, mascot: true, vinyl: null }].sort(
-			(a, b) => a.z - b.z
-		)
-	);
+	/**
+	 * Drawn in z order. Layers also get z-index 2 × z, so Mochi can slip between them (odd
+	 * z-index) as it wanders without being moved around in the DOM.
+	 */
+	const stack = $derived([...layers].sort((a, b) => a.z - b.z));
 	const label = $derived(
 		layers.length ? `Your cabin with ${layers.map((l) => l.name).join(', ')}` : 'Your empty cabin'
 	);
 </script>
 
 {#snippet scene()}
-	<div class="absolute inset-0" role="img" aria-label={label}>
+	<div class="absolute inset-0 isolate" role="img" aria-label={label}>
 		<img src={ROOM_BASE_URL} alt="" class="absolute inset-0 h-full w-full" draggable="false" />
 		{#each stack as layer (layer.id)}
 			{@const fxHere = celebrate?.fx.id === layer.id ? celebrate : null}
@@ -212,10 +214,9 @@
 				src={layer.url}
 				alt=""
 				draggable="false"
-				style={boxStyle(layer.box)}
+				style="{boxStyle(layer.box)};z-index:{2 * layer.z}"
 				class={[
 					'pointer-events-none absolute max-w-none',
-					layer.mascot && 'mascot',
 					fxHere && 'invisible',
 					faded.includes(layer.id) && 'opacity-35'
 				]}
@@ -230,7 +231,7 @@
 						`fx-${fxHere.fx.kind}`,
 						fxHere.play && 'play'
 					]}
-					style={boxStyle(b, PAD)}
+					style="{boxStyle(b, PAD)};z-index:{2 * layer.z}"
 				>
 					{#if fxHere.fx.kind === 'upgrade'}
 						<!-- the previous level's art charges up and bursts away -->
@@ -271,14 +272,19 @@
 					style:width={pctX(2 * PLATTER.rx)}
 					style:height={pctY(2 * PLATTER.rx)}
 					style:transform="scaleY({PLATTER.ry / PLATTER.rx})"
+					style:z-index={2 * layer.z}
 				>
 					<Vinyl vinyl={layer.vinyl} spinning class="h-full w-full" />
 				</div>
 			{/if}
 		{/each}
+		<Mochi
+			{layers}
+			bedArriving={celebrate?.fx.kind === 'place' && celebrate.fx.id === BED_ID && !celebrate.play}
+		/>
 		{#if outline}
 			<div
-				class="pointer-events-none absolute animate-pulse rounded-[1%] border-clay"
+				class="pointer-events-none absolute z-[100000] animate-pulse rounded-[1%] border-clay"
 				style="{boxStyle(outline, 12)};border-width:{CANVAS_W * 0.003}px;border-style:solid"
 			></div>
 		{/if}
@@ -355,19 +361,6 @@
 {/if}
 
 <style>
-	.mascot {
-		animation: bob 3.2s ease-in-out infinite;
-		transform-origin: 50% 60%;
-	}
-	@keyframes bob {
-		0%,
-		100% {
-			transform: translateY(0);
-		}
-		50% {
-			transform: translateY(-4%);
-		}
-	}
 	/* the badge keeps a constant on-screen size at any zoom */
 	.upgrade-badge {
 		display: block;
@@ -625,9 +618,6 @@
 		opacity: 0;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.mascot {
-			animation: none;
-		}
 		.fx,
 		.fx-burst {
 			display: none;
