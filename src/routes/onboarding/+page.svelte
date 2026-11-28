@@ -4,6 +4,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fly } from 'svelte/transition';
 	import Button from '#lib/components/Button.svelte';
+	import DemoCheckout from '#lib/components/DemoCheckout.svelte';
 	import NgoLogo from '#lib/components/NgoLogo.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
@@ -39,6 +40,11 @@
 	let amount = $state(10);
 	let custom = $state('');
 	let busy = $state(false);
+	/** The demo checkout sheet (test card filled in) is open; see `DemoCheckout`. */
+	let checkout = $state(false);
+	let paymentForm = $state<HTMLFormElement>();
+	/** With real Stripe on, the demo checkout skips it (the server allows that only if skippable). */
+	const demoIntent = $derived(data.payments.enabled ? 'skip' : 'pay');
 
 	/** Each step slides in from the side we move to (forward: from the right). */
 	let shownStep = 0;
@@ -377,11 +383,12 @@
 					right away to decorate your cabin, then {monthly} glimmers every month.
 				</p>
 			</div>
-			<p class="mb-3 text-center text-xs text-mocha">
-				{data.payments.enabled ? 'Secure payment with Stripe' : 'Demo, no real payment'}
+			<p class="mb-3 flex items-center justify-center gap-1.5 text-xs text-mocha">
+				<Icon name="lock" size={14} /> Secure payment with Stripe
 			</p>
 			<form
 				method="POST"
+				bind:this={paymentForm}
 				use:enhance={() => {
 					busy = true;
 					return async ({ update }) => {
@@ -390,6 +397,7 @@
 							await update();
 						} finally {
 							busy = false;
+							checkout = false;
 						}
 					};
 				}}
@@ -403,24 +411,36 @@
 					<input type="hidden" name="weight" value={shares[i]} />
 				{/each}
 				<input type="hidden" name="amount" value={monthly} />
-				<Button type="submit" block disabled={busy || monthly < 1 || monthly > 1000}>
-					{data.payments.enabled ? 'Continue to payment' : 'Start donating'}
-				</Button>
-				{#if data.payments.enabled && data.payments.skippable}
-					<Button
-						type="submit"
-						name="intent"
-						value="skip"
-						variant="ghost"
-						size="sm"
-						block
-						class="mt-2"
-						disabled={busy || monthly < 1 || monthly > 1000}
-					>
-						Skip payment (demo)
+				<input type="hidden" name="intent" value={checkout ? demoIntent : 'pay'} />
+				{#if data.payments.enabled && !data.payments.skippable}
+					<Button type="submit" block disabled={busy || monthly < 1 || monthly > 1000}>
+						Continue to payment
 					</Button>
+				{:else}
+					<!-- demo: the payment step as a quick checkout with Stripe's test card -->
+					<Button
+						type="button"
+						block
+						disabled={busy || monthly < 1 || monthly > 1000}
+						onclick={() => (checkout = true)}
+					>
+						Continue to payment
+					</Button>
+					{#if data.payments.enabled}
+						<Button type="submit" variant="ghost" size="sm" block class="mt-2" disabled={busy}>
+							Pay on Stripe Checkout instead
+						</Button>
+					{/if}
 				{/if}
 			</form>
+			{#if checkout}
+				<DemoCheckout
+					amount={monthly}
+					organisations={chosen.filter((_, i) => shares[i] > 0).length}
+					onconfirm={() => paymentForm?.requestSubmit()}
+					oncancel={() => (checkout = false)}
+				/>
+			{/if}
 		{/if}
 	</footer>
 </main>

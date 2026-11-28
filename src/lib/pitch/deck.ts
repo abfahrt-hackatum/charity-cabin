@@ -74,7 +74,7 @@ export const SLIDES: Slide[] = [
 		notes: [
 			'Let me show you. I pick the causes I care about …',
 			'… the app suggests real NGOs, I split my gift between them …',
-			'… choose how much per month, and start donating.',
+			'… choose how much per month and pay with Stripe: a real monthly subscription. For the demo the test card is already filled in, so it takes one tap.',
 			'My cabin is empty, but there is a welcome gift: tap Collect.'
 		]
 	},
