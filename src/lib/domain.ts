@@ -89,22 +89,26 @@ export function loyaltyProgress(monthsSupported: number, requiredMonths: number)
 	};
 }
 
-/** Normalises slider values to integer percentages that sum to exactly 100. */
+/** Drops float noise (33.33333333333334 → 33.333333), so shares compare and add up cleanly. */
+const clean = (x: number) => Math.round(x * 1e6) / 1e6;
+
+/**
+ * Shares keep their exact value (a third is 33.333 %), so even shares are always exactly even.
+ * `formatShare` shows them with at most one decimal.
+ */
+export function roundShares(exact: number[]): number[] {
+	return exact.map(clean);
+}
+
+/** A share for display: "50%", "12.5%", "33.3%". */
+export const formatShare = (percent: number) => `${Math.round(percent * 10) / 10}%`;
+
+/** Normalises slider values to exact percentages that sum to 100. */
 export function normalisePercents(values: number[]): number[] {
 	const sum = values.reduce((s, v) => s + Math.max(0, v), 0);
-	if (sum <= 0) {
-		const even = Math.floor(100 / values.length);
-		return values.map((_, i) => even + (i < 100 - even * values.length ? 1 : 0));
-	}
-	const exact = values.map((v) => (Math.max(0, v) / sum) * 100);
-	const floored = exact.map(Math.floor);
-	let rest = 100 - floored.reduce((s, v) => s + v, 0);
-	const order = exact.map((v, i) => [v - floored[i], i] as const).sort((a, b) => b[0] - a[0]);
-	for (const [, i] of order) {
-		if (rest-- <= 0) break;
-		floored[i]++;
-	}
-	return floored;
+	return roundShares(
+		values.map((v) => (sum > 0 ? (Math.max(0, v) / sum) * 100 : 100 / values.length))
+	);
 }
 
 /** One row of the "Share your 100%" sliders. */
@@ -112,22 +116,78 @@ export type SplitRow = { id: string; name: string; color: string; logoUrl?: stri
 
 /**
  * Sets share `index` to `value` (0–100) and spreads the rest over the other shares in proportion to
- * their current size (evenly if they are all 0), so the integer shares always add up to 100.
+ * their size (evenly if they are all 0), so the integer shares always add up to 100. Rounds once
+ * (largest remainder), so equal shares stay equal (at most 1 apart). While dragging, pass the
+ * shares from the start of the drag, not the last result, so rounding never accumulates.
  */
 export function rebalance(shares: number[], index: number, value: number): number[] {
 	if (shares.length <= 1) return shares.map(() => 100);
-	const v = Math.min(100, Math.max(0, Math.round(value)));
-	const others = shares.filter((_, i) => i !== index);
-	const rest = normalisePercents(others).map((p) => (p * (100 - v)) / 100);
-	const floored = rest.map(Math.floor);
-	let left = 100 - v - floored.reduce((s, x) => s + x, 0);
-	const order = rest.map((x, i) => [x - floored[i], i] as const).sort((a, b) => b[0] - a[0]);
-	for (const [, i] of order) {
-		if (left-- <= 0) break;
-		floored[i]++;
-	}
+	const v = Math.min(100, Math.max(0, clean(value)));
+	const others = shares.filter((_, i) => i !== index).map((x) => Math.max(0, x));
+	const sum = others.reduce((s, x) => s + x, 0);
+	const weights = sum > 0 ? others : others.map(() => 1);
+	const total = sum > 0 ? sum : others.length;
+	const floored = roundShares(weights.map((w) => (w / total) * (100 - v)));
 	const out = [...floored];
 	out.splice(index, 0, v);
+	return out;
+}
+
+/**
+ * The values a split slider stops at for `count` organisations: every 5 %, plus the even shares
+ * (33.3 % and 66.7 % for three, 12.5 % steps for eight). A 5 % stop right next to an even share is left out.
+ */
+export function shareStops(count: number): number[] {
+	const even = Array.from({ length: Math.max(0, count - 1) }, (_, k) => {
+		const x = ((k + 1) * 100) / count;
+		return clean(x);
+	});
+	const fives = Array.from({ length: 21 }, (_, k) => k * 5).filter(
+		(f) => !even.some((e) => e !== f && Math.abs(e - f) <= 2)
+	);
+	return [...new Set([...fives, ...even])].sort((a, b) => a - b);
+}
+
+/** Index of the stop closest to `value`. */
+export const nearestStop = (stops: number[], value: number) =>
+	stops.reduce((best, s, i) => (Math.abs(s - value) < Math.abs(stops[best] - value) ? i : best), 0);
+
+/**
+ * Moves share `index` to `value` while the shares the donor already set (`locked`, other indices,
+ * least recently moved first) keep their value: only the untouched shares make up the
+ * difference, evenly, so they always add up to 100.
+ * - Untouched shares at 0 and still too much: the locked shares give way, oldest first.
+ * - Every other share already set: the least recently moved one gives way first.
+ * While dragging, pass the shares from the start of the drag, so dragging back restores them.
+ */
+export function rebalanceLocked(
+	shares: number[],
+	index: number,
+	value: number,
+	locked: number[]
+): number[] {
+	if (shares.length <= 1) return shares.map(() => 100);
+	const v = Math.min(100, Math.max(0, clean(value)));
+	const others = shares.map((_, i) => i).filter((i) => i !== index);
+	let held = locked.filter((i) => i !== index && i >= 0 && i < shares.length);
+	let free = others.filter((i) => !held.includes(i));
+	if (!free.length) [free, held] = [[held[0]], held.slice(1)];
+
+	const out = [...shares];
+	out[index] = v;
+	const pool = clean(100 - v - held.reduce((s, i) => s + shares[i], 0));
+	if (pool >= 0) {
+		const even = roundShares(free.map(() => pool / free.length));
+		free.forEach((i, k) => (out[i] = even[k]));
+	} else {
+		for (const i of free) out[i] = 0;
+		let deficit = -pool;
+		for (const i of held) {
+			const take = clean(Math.min(out[i], deficit));
+			out[i] = clean(out[i] - take);
+			deficit = clean(deficit - take);
+		}
+	}
 	return out;
 }
 

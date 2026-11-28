@@ -13,7 +13,7 @@
 
 	// editable copy of the saved giving settings
 	let amount = $state(0);
-	/** Chosen NGO ids and their integer shares (sum 100), same order. */
+	/** Chosen NGO ids and their exact shares (sum 100, a third is 33.333), same order. */
 	let picks = $state<string[]>([]);
 	let shares = $state<number[]>([]);
 	$effect.pre(() => {

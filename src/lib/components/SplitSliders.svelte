@@ -1,11 +1,18 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { normalisePercents, rebalance, type SplitRow } from '#lib/domain.js';
+	import {
+		formatShare,
+		nearestStop,
+		normalisePercents,
+		rebalanceLocked,
+		shareStops,
+		type SplitRow
+	} from '#lib/domain.js';
 	import NgoLogo from './NgoLogo.svelte';
 
 	/**
 	 * "Share your 100%": a stacked bar plus one slider per row. Moving a slider adjusts the others so
-	 * the integer `shares` (same order as `rows`) always add up to 100.
+	 * the `shares` (same order as `rows`) always add up to 100.
 	 */
 	let {
 		rows,
@@ -21,7 +28,33 @@
 		actions?: Snippet<[SplitRow, number]>;
 	} = $props();
 
+	/**
+	 * Rows the donor already moved (ids, least recently moved first): they keep their share and
+	 * the untouched rows make up the difference (see `rebalanceLocked`).
+	 */
+	let moved: string[] = [];
+	/** Clean values the sliders stop at (every 5 %, and 33 % / 67 % for three rows …). */
+	const stops = $derived(shareStops(rows.length));
+	/** The shares when the current drag started: dragging back restores the others. */
+	let dragStart: { index: number; shares: number[]; locked: number[] } | null = null;
+	function slide(index: number, value: number) {
+		if (dragStart?.index !== index) {
+			const id = rows[index].id;
+			const ids = new Set(rows.map((r) => r.id));
+			moved = moved.filter((m) => m !== id && ids.has(m));
+			dragStart = {
+				index,
+				shares: [...shares],
+				locked: moved.map((m) => rows.findIndex((r) => r.id === m))
+			};
+			moved.push(id);
+		}
+		shares = rebalanceLocked(dragStart.shares, index, value, dragStart.locked);
+	}
+
 	function splitEvenly() {
+		dragStart = null;
+		moved = [];
 		shares = normalisePercents(rows.map(() => 0));
 	}
 </script>
@@ -29,13 +62,13 @@
 {#if rows.length}
 	<div class="mb-4 flex h-7 gap-0.5 overflow-hidden rounded-full bg-sand" aria-hidden="true">
 		{#each rows as row, i (row.id)}
-			{#if shares[i] > 0}
-				<span
-					class="h-full transition-[width] duration-150"
-					style:width="{shares[i]}%"
-					style:background={row.color}
-				></span>
-			{/if}
+			<!-- flex-grow, not widths: the segments share the bar, so it is always exactly full -->
+			<span
+				class="segment h-full"
+				class:-ml-0.5={!shares[i]}
+				style:flex-grow={shares[i] ?? 0}
+				style:background={row.color}
+			></span>
 		{/each}
 	</div>
 {/if}
@@ -56,18 +89,23 @@
 						</span>
 					{/if}
 				</span>
-				<span class="font-heading text-2xl font-semibold tabular-nums">{shares[i] ?? 0}%</span>
+				<span class="font-heading text-2xl font-semibold tabular-nums">
+					{formatShare(shares[i] ?? 0)}
+				</span>
 				{@render actions?.(row, i)}
 			</div>
+			<!-- the slider moves between `stops`, so dragging and arrow keys land on clean values -->
 			<input
 				type="range"
 				min="0"
-				max="100"
-				value={shares[i] ?? 0}
+				max={stops.length - 1}
+				value={nearestStop(stops, shares[i] ?? 0)}
 				disabled={rows.length < 2}
-				oninput={(e) => (shares = rebalance(shares, i, Number(e.currentTarget.value)))}
+				oninput={(e) => slide(i, stops[Number(e.currentTarget.value)])}
+				onchange={() => (dragStart = null)}
 				class="mt-4 w-full accent-clay"
 				aria-label="Share for {row.name}"
+				aria-valuetext={formatShare(shares[i] ?? 0)}
 			/>
 		</div>
 	{/each}
@@ -82,3 +120,16 @@
 		Split evenly
 	</button>
 {/if}
+
+<style>
+	.segment {
+		flex-basis: 0;
+		min-width: 0;
+		transition: flex-grow 150ms ease-out;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.segment {
+			transition: none;
+		}
+	}
+</style>

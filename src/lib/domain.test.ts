@@ -14,6 +14,10 @@ import {
 	upgradeCost,
 	upgradeState,
 	rebalance,
+	rebalanceLocked,
+	shareStops,
+	formatShare,
+	nearestStop,
 	splitDonation,
 	wallet
 } from './domain';
@@ -97,7 +101,7 @@ describe('normalisePercents', () => {
 			[0, 0, 0, 0],
 			[3, 0, 7]
 		]) {
-			expect(normalisePercents(v).reduce((s, x) => s + x, 0)).toBe(100);
+			expect(normalisePercents(v).reduce((s, x) => s + x, 0)).toBeCloseTo(100, 4);
 		}
 	});
 });
@@ -174,15 +178,84 @@ describe('rebalance', () => {
 			[[10, 90], 1, 0]
 		] as const) {
 			const out = rebalance([...shares], i, v);
-			expect(total(out)).toBe(100);
+			expect(total(out)).toBeCloseTo(100, 4);
 			expect(out[i]).toBe(v);
 		}
 	});
 	it('splits evenly when the others are all 0', () => {
 		expect(rebalance([100, 0, 0], 0, 40)).toEqual([40, 30, 30]);
 	});
+	it('keeps equal shares equal and drags back to the start', () => {
+		const start = [25, 25, 25, 25];
+		for (let v = 25; v <= 100; v++) {
+			const out = rebalance(start, 0, v);
+			expect(total(out)).toBeCloseTo(100, 4);
+			expect(Math.max(...out.slice(1)) - Math.min(...out.slice(1))).toBeLessThanOrEqual(1);
+		}
+		expect(rebalance(start, 0, 25)).toEqual(start);
+	});
 	it('pins a single share to 100', () => {
 		expect(rebalance([100], 0, 20)).toEqual([100]);
+	});
+});
+
+describe('rebalanceLocked', () => {
+	const total = (v: number[]) => v.reduce((s, x) => s + x, 0);
+	it('lets the untouched shares split the rest evenly', () => {
+		const out = rebalanceLocked([25, 25, 25, 25], 0, 50, []);
+		for (const x of out.slice(1)) expect(x).toBeCloseTo(50 / 3, 5);
+	});
+	it('keeps shares that were already moved', () => {
+		expect(rebalanceLocked([50, 17, 17, 16], 1, 30, [0])).toEqual([50, 30, 10, 10]);
+	});
+	it('takes from moved shares (oldest first) once the untouched ones are 0', () => {
+		expect(rebalanceLocked([50, 30, 10, 10], 2, 70, [0, 1])).toEqual([0, 30, 70, 0]);
+	});
+	it('lets the least recently moved share give way when all were moved', () => {
+		expect(rebalanceLocked([40, 30, 20, 10], 3, 20, [0, 1, 2])).toEqual([30, 30, 20, 20]);
+	});
+	it('always sums to 100', () => {
+		for (const locked of [[], [1], [2, 1], [1, 2, 3]]) {
+			for (let v = 0; v <= 100; v += 7) {
+				const out = rebalanceLocked([10, 20, 30, 40], 0, v, locked);
+				expect(total(out)).toBeCloseTo(100, 4);
+				expect(out[0]).toBe(v);
+				expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
+			}
+		}
+	});
+});
+
+describe('exact shares', () => {
+	const third = 100 / 3;
+	it('keeps even shares exactly even (12.5 %, 33.3 %)', () => {
+		expect(normalisePercents(Array<number>(8).fill(0))).toEqual(Array(8).fill(12.5));
+		for (const x of normalisePercents([0, 0, 0])) expect(x).toBeCloseTo(third, 5);
+		const out = rebalanceLocked([25, 25, 25, 25], 0, 50, []);
+		expect(out[0]).toBe(50);
+		for (const x of out.slice(1)) expect(x).toBeCloseTo(50 / 3, 5);
+		expect(rebalanceLocked([50, 50 / 3, 50 / 3, 50 / 3], 1, 25, [0])).toEqual([50, 25, 12.5, 12.5]);
+	});
+	it('shows at most one decimal', () => {
+		expect(formatShare(50)).toBe('50%');
+		expect(formatShare(12.5)).toBe('12.5%');
+		expect(formatShare(third)).toBe('33.3%');
+	});
+});
+
+describe('shareStops', () => {
+	it('stops every 5 % and at the even shares', () => {
+		const three = shareStops(3).map((x) => Math.round(x * 10) / 10);
+		expect(three).toEqual(expect.arrayContaining([33.3, 50, 66.7]));
+		expect(three).not.toContain(35);
+		expect(three).not.toContain(65);
+		expect(shareStops(4)).toEqual(shareStops(1));
+		expect(shareStops(8)).toContain(12.5);
+	});
+	it('finds the closest stop', () => {
+		const stops = shareStops(3);
+		expect(stops[nearestStop(stops, 34)]).toBeCloseTo(100 / 3, 5);
+		expect(stops[nearestStop(stops, 52)]).toBe(50);
 	});
 });
 

@@ -10,7 +10,7 @@
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import { ROOM_BASE_URL } from '#lib/cabin/canvas.js';
-	import { MIN_WELCOME_GIFT, normalisePercents } from '#lib/domain.js';
+	import { MIN_WELCOME_GIFT, formatShare, normalisePercents } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -35,7 +35,7 @@
 	/** The suggested NGOs and which of them the user keeps. */
 	let matches = $state<string[]>([]);
 	let kept = $state<string[]>([]);
-	/** Integer shares (sum 100) of the kept NGOs, in the order of `chosen`. */
+	/** Exact shares (sum 100, a third is 33.333) of the kept NGOs, in the order of `chosen`. */
 	let shares = $state<number[]>([]);
 	let amount = $state(10);
 	let custom = $state('');
@@ -346,7 +346,7 @@
 								<li class="flex items-center gap-3">
 									<span class="h-3 w-3 shrink-0 rounded-full" style:background={ngo.color}></span>
 									<span class="min-w-0 flex-1 truncate font-semibold">
-										{ngo.shortName} <span class="text-mocha">· {shares[i]}%</span>
+										{ngo.shortName} <span class="text-mocha">· {formatShare(shares[i])}</span>
 									</span>
 									<span class="font-bold tabular-nums">{euro((monthly * shares[i]) / 100)}</span>
 								</li>

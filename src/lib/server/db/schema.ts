@@ -92,6 +92,7 @@ export const allocation = sqliteTable(
 		ngoId: text('ngo_id')
 			.notNull()
 			.references(() => ngo.id),
+		/** Exact share in percent (12.5, 33.333…). SQLite keeps fractions as REAL in this column. */
 		percent: integer('percent').notNull()
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.ngoId] })]
