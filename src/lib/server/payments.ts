@@ -61,35 +61,74 @@ export async function startCheckout(opts: {
 	origin: string;
 	/** Where the donor came from: decides where they return to. */
 	from: 'onboarding' | 'settings';
+	native?: { attempt: string; expiresAt: number };
 }) {
-	const { user, amount, origin, from } = opts;
-	const back = from === 'onboarding' ? '/onboarding' : '/settings';
-	const session = await stripe().checkout.sessions.create({
-		mode: 'subscription',
-		// donations are not a digital product: no Stripe "Managed Payments" (on by default)
-		managed_payments: { enabled: false },
-		client_reference_id: user.id,
-		...(user.stripeCustomerId
-			? { customer: user.stripeCustomerId }
-			: { customer_email: user.email }),
-		line_items: [
-			{
-				quantity: 1,
-				price_data: {
-					currency: 'eur',
-					unit_amount: amount * 100,
-					recurring: { interval: 'month' },
-					product_data: { name: 'Charity Cabin monthly donation' }
-				}
-			}
-		],
-		metadata: { userId: user.id, amount: String(amount) },
-		subscription_data: { metadata: { userId: user.id } },
-		success_url: `${origin}/payments/return?from=${from}&session_id={CHECKOUT_SESSION_ID}`,
-		cancel_url: `${origin}${back}?payment=canceled`
-	});
+	const session = await createCheckout(opts);
 	if (!session.url) throw new Error('Stripe did not return a checkout URL');
 	return session.url;
+}
+
+export async function createCheckout(opts: {
+	user: User;
+	amount: number;
+	origin: string;
+	from: 'onboarding' | 'settings';
+	native?: { attempt: string; expiresAt: number };
+}) {
+	const { user, amount, origin, from, native } = opts;
+	const back = from === 'onboarding' ? '/onboarding' : '/settings';
+	return await stripe().checkout.sessions.create(
+		{
+			mode: 'subscription',
+			// donations are not a digital product: no Stripe "Managed Payments" (on by default)
+			managed_payments: { enabled: false },
+			client_reference_id: user.id,
+			...(user.stripeCustomerId
+				? { customer: user.stripeCustomerId }
+				: { customer_email: user.email }),
+			line_items: [
+				{
+					quantity: 1,
+					price_data: {
+						currency: 'eur',
+						unit_amount: amount * 100,
+						recurring: { interval: 'month' },
+						product_data: { name: 'Charity Cabin monthly donation' }
+					}
+				}
+			],
+			metadata: {
+				userId: user.id,
+				amount: String(amount),
+				...(native ? { nativeAttempt: native.attempt } : {})
+			},
+			subscription_data: { metadata: { userId: user.id } },
+			...(native ? { expires_at: Math.floor(native.expiresAt / 1000) } : {}),
+			success_url: native
+				? `${origin}/payments/native-return?result=completed`
+				: `${origin}/payments/return?from=${from}&session_id={CHECKOUT_SESSION_ID}`,
+			cancel_url: native
+				? `${origin}/payments/native-return?result=canceled`
+				: `${origin}${back}?payment=canceled`
+		},
+		native ? { idempotencyKey: native.attempt } : undefined
+	);
+}
+
+export async function retrieveNativeCheckout(user: User, id: string) {
+	const session = await stripe().checkout.sessions.retrieve(id);
+	if (session.client_reference_id !== user.id)
+		throw new Error('Checkout session does not belong to donor');
+	if (session.status === 'complete' && session.payment_status === 'paid') {
+		const subscriptionId = idOf(session.subscription);
+		if (subscriptionId && !user.stripeSubscriptionId) {
+			const subscription = await stripe().subscriptions.retrieve(subscriptionId);
+			if (subscription.status === 'active' || subscription.status === 'trialing')
+				await activateFromSession(session);
+		}
+		return 'completed' as const;
+	}
+	return session.status === 'expired' ? ('expired' as const) : ('pending' as const);
 }
 
 const idOf = (x: string | { id: string } | null | undefined) =>
@@ -105,7 +144,14 @@ async function activateFromSession(session: Stripe.Checkout.Session) {
 	const customerId = idOf(session.customer);
 	const subscriptionId = idOf(session.subscription);
 	const amount = Number(session.metadata?.amount);
-	if (session.status !== 'complete' || !userId || !customerId || !subscriptionId) return false;
+	if (
+		session.status !== 'complete' ||
+		session.payment_status !== 'paid' ||
+		!userId ||
+		!customerId ||
+		!subscriptionId
+	)
+		return false;
 	if (!Number.isInteger(amount) || amount < 1) return false;
 
 	const [user] = await db.select().from(schema.user).where(eq(schema.user.id, userId));
@@ -118,7 +164,11 @@ async function activateFromSession(session: Stripe.Checkout.Session) {
 		// welcome gift the first time giving starts (only after a successful payment)
 		signupBonus: signupBonus(user, amount)
 	};
-	await db.update(schema.user).set(changes).where(eq(schema.user.id, user.id));
+	// An out-of-order checkout replay must never roll back a later price change.
+	if (user.stripeSubscriptionId !== subscriptionId) {
+		if (session.metadata?.nativeAttempt && user.stripeSubscriptionId) return false;
+		await db.update(schema.user).set(changes).where(eq(schema.user.id, user.id));
+	}
 
 	// the first month is paid during Checkout: record it now, so it works even without webhooks
 	const invoiceId = idOf(session.invoice);

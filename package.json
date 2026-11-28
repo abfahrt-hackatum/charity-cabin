@@ -26,7 +26,8 @@
 		"types:check": "npm run types:clean && wrangler types --check --env-file .dev.vars.example",
 		"types:clean": "node -e \"require('fs').rmSync('.svelte-kit/cloudflare',{recursive:true,force:true})\"",
 		"demo:reset": "wrangler d1 execute DB --local --file scripts/demo-reset.sql && wrangler d1 execute DB --local --file scripts/maxed-reset.sql",
-		"demo:reset:remote": "wrangler d1 execute DB --remote --file scripts/demo-reset.sql && wrangler d1 execute DB --remote --file scripts/maxed-reset.sql"
+		"demo:reset:remote": "wrangler d1 execute DB --remote --file scripts/demo-reset.sql && wrangler d1 execute DB --remote --file scripts/maxed-reset.sql",
+		"test:api": "node --test scripts/api-integration.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

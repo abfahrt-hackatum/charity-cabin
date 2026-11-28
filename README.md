@@ -24,6 +24,14 @@ Demo accounts (password `cabin-demo`):
 Payments are **mocked** unless a Stripe key is configured (see [Payments](#payments-stripe)). Use the "Demo time machine" in Settings to skip days or months and see
 daily glimmers and loyalty unlocks.
 
+## Native OpenHarmony/Oniro client
+
+The native client uses the versioned REST API on the `feat/rest-api` branch. The existing web
+client and the native app share D1, R2 and the server services. See the
+[API and isolated local setup](API.md) and [OpenAPI specification](docs/openapi.yaml).
+The [independent native repository](https://github.com/abfahrt-hackatum/charity-cabin-app) provides
+the emulator bridge, build, signing and launch instructions.
+
 ## How it works
 
 - **Glimmers** (the in-app currency, called tokens in code): 1 € = 1 glimmer. Each month's donation drips in over 30 days and is collected from
@@ -92,6 +100,7 @@ The monthly gift is a Stripe subscription, paid via Stripe Checkout. Code:
 | --------------------------- | --------------------------------------------------------------------------------------------- |
 | `npm run dev`               | Dev server with local D1/R2 (stored in `.wrangler/state`)                                     |
 | `npm run check` / `lint`    | Types and lint                                                                                |
+| `npm run test:api`          | HTTP integration tests against a built local Worker and isolated D1/R2 state                  |
 | `npm test`                  | Unit tests                                                                                    |
 | `npm run db:generate`       | Generate a migration after changing `src/lib/server/db/schema.ts`                             |
 | `npm run db:migrate:local`  | Apply migrations locally                                                                      |

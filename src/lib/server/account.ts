@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, max, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
 import {
 	clock,
 	DAY_MS,
@@ -14,7 +14,7 @@ import {
 	type UpgradeState
 } from '#lib/domain.js';
 import { db, schema } from './db';
-import type { Item, User } from './db/schema';
+import { publicItem, type Item, type User } from './db/schema';
 import {
 	RECORD_PLAYER_ID,
 	spriteAt,
@@ -116,7 +116,7 @@ export async function walletForSpending(user: User, price: number) {
 	if (w.balance >= price || w.spendable < price || w.claimable <= 0) return w;
 	await db
 		.update(schema.user)
-		.set({ tokensCollected: w.earned })
+		.set({ tokensCollected: sql`max(${schema.user.tokensCollected}, ${w.earned})` })
 		.where(eq(schema.user.id, user.id));
 	return { ...w, balance: w.balance + w.claimable, claimable: 0 };
 }
@@ -141,6 +141,23 @@ export async function monthsPerNgo(userId: string) {
  */
 export const newsSeenSince = (user: User) =>
 	user.newsSeenAt ?? new Date(user.createdAt.getTime() - 7 * DAY_MS);
+
+/** News posts from the donor's current and past NGOs since they last opened the impact page. */
+export async function unreadNewsCount(user: User): Promise<number> {
+	const [allocs, months] = await Promise.all([getAllocations(user.id), monthsPerNgo(user.id)]);
+	const ngoIds = [...new Set([...allocs.map((a) => a.ngoId), ...months.keys()])];
+	if (!ngoIds.length) return 0;
+	const [{ n }] = await db
+		.select({ n: count() })
+		.from(schema.newsPost)
+		.where(
+			and(
+				inArray(schema.newsPost.ngoId, ngoIds),
+				gt(schema.newsPost.createdAt, newsSeenSince(user))
+			)
+		);
+	return n;
+}
 
 /** Room contents: placed items keyed by slot. */
 export async function getOwnedItems(userId: string) {
@@ -307,7 +324,7 @@ export async function getCatalog(user: User) {
 				const parentMissing = !!item.parentId && !ownedIds.has(item.parentId);
 				const art = sprites.get(item.id) ?? [];
 				return {
-					...item,
+					...publicItem(item),
 					/** Level-1 art, placed on the parent at the level the donor has it. */
 					art: spriteAt(art, 1, item.parentId ? (levelOf.get(item.parentId) ?? 1) : null),
 					levels: maxLevel(art),

@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { CANVAS_H, CANVAS_W, isItemKind, type ItemKind, type Sprite } from '#lib/cabin/canvas.js';
 import { db, schema } from './db';
-import { deleteUpload, storeUpload } from './media';
+import { discardUpload, storeUpload } from './media';
 import { text } from './ngo';
 
 export type AssetFields = {
@@ -67,39 +67,35 @@ export async function storeSprites(
 	const uploaded: string[] = [];
 	const replaced: string[] = [];
 	const fail = async (error: string) => {
-		for (const url of uploaded) await deleteUpload(url);
+		for (const url of uploaded) await discardUpload(url);
 		return { error };
 	};
-	for (const level of LEVELS) {
-		const file = data.get(`layer${level}`);
-		const hasFile = file instanceof File && file.size > 0;
-		if (hasFile) {
-			const box = spriteBox(data, level);
-			if (!box) return fail(`Level ${level}: please upload the art again (no placement found).`);
-			const stored = await storeUpload(file, `items/${ngoId}`, ['image/png']);
-			if (!stored) continue;
-			if ('error' in stored) return fail(`Level ${level}: ${stored.error}`);
-			uploaded.push(stored.url);
-			const old = byLevel.get(level);
-			if (old) replaced.push(old.url);
-			byLevel.set(level, { level, url: stored.url, ...box });
-		} else if (level > 1 && data.get(`removeLayer${level}`) && byLevel.has(level)) {
-			replaced.push(byLevel.get(level)!.url);
-			byLevel.delete(level);
+	try {
+		for (const level of LEVELS) {
+			const file = data.get(`layer${level}`);
+			const hasFile = file instanceof File && file.size > 0;
+			if (hasFile) {
+				const box = spriteBox(data, level);
+				if (!box) return fail(`Level ${level}: please upload the art again (no placement found).`);
+				const stored = await storeUpload(file, `items/${ngoId}`, ['image/png']);
+				if (!stored) continue;
+				if ('error' in stored) return fail(`Level ${level}: ${stored.error}`);
+				uploaded.push(stored.url);
+				const old = byLevel.get(level);
+				if (old) replaced.push(old.url);
+				byLevel.set(level, { level, url: stored.url, ...box });
+			} else if (level > 1 && data.get(`removeLayer${level}`) && byLevel.has(level)) {
+				replaced.push(byLevel.get(level)!.url);
+				byLevel.delete(level);
+			}
 		}
+	} catch (cause) {
+		await Promise.all(uploaded.map(discardUpload));
+		throw cause;
 	}
 	if (!byLevel.has(1)) return fail('Please upload the room layer.');
 	if (byLevel.has(3) && !byLevel.has(2)) return fail('Level 3 art needs level 2 art as well.');
 	return { sprites: [...byLevel.values()].sort((a, b) => a.level - b.level), replaced };
-}
-
-/** Replaces an item's sprites with `sprites` and deletes uploads that are no longer used. */
-export async function saveSprites(itemId: string, sprites: Sprite[], replaced: string[]) {
-	await db.delete(schema.itemSprite).where(eq(schema.itemSprite.itemId, itemId));
-	await db
-		.insert(schema.itemSprite)
-		.values(sprites.map(({ level, url, x, y, w, h }) => ({ itemId, level, url, x, y, w, h })));
-	for (const url of replaced) await deleteUpload(url);
 }
 
 /** Sprites of one of the NGO's own items. */

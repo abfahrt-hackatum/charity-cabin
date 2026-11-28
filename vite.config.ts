@@ -22,7 +22,16 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter({
+				platformProxy:
+					process.env.CHARITY_CABIN_NATIVE_DEV === '1'
+						? {
+								persist: { path: '.wrangler/native-demo/v3' },
+								envFiles: ['.env.example'],
+								remoteBindings: false
+							}
+						: undefined
+			})
 		})
 	]
 });

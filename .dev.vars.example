@@ -2,3 +2,7 @@
 # Without STRIPE_SECRET_KEY, payments are mocked. See README "Payments (Stripe)".
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+# Use HTTP for bearer API traffic only on a private local development route.
+NATIVE_ALLOW_INSECURE_HTTP=false
+# Public HTTPS origin of this backend for native Stripe browser returns.
+NATIVE_CHECKOUT_ORIGIN=

@@ -1,0 +1,1734 @@
+openapi: 3.1.0
+info:
+  title: Charity Cabin API
+  version: 1.0.0
+  description:
+    Native donor and NGO clients share the same giving, cabin and studio services as the SvelteKit web client.
+    The API uses bearer sessions, amounts in cents or stated whole euros, and private no-store responses. Static art and uploaded
+    media URLs resolve against the same backend origin, outside the API prefix.
+servers:
+  - url: /api/v1
+    description: Same Charity Cabin origin. The public service requires HTTPS.
+  - url: http://127.0.0.1:5173/api/v1
+    description: Private local development with explicit plaintext opt-in.
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: health
+      tags:
+        - System
+      summary: Verify the data store is reachable
+      security: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status: { type: string, const: ok }
+        '403': { $ref: '#/components/responses/Status403' }
+        '503': { $ref: '#/components/responses/Status503' }
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+        - Authentication
+      summary: Sign in using an existing donor or NGO account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewSession' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '429': { $ref: '#/components/responses/Status429' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /auth/register:
+    post:
+      operationId: register
+      tags:
+        - Authentication
+      summary: Register a new donor and create a device session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Registration' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewSession' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '429': { $ref: '#/components/responses/Status429' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /auth/session:
+    get:
+      operationId: session
+      tags:
+        - Authentication
+      summary: Reload the device session and current donor setup state
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+    delete:
+      operationId: logout
+      tags:
+        - Authentication
+      summary: Revoke the current device session
+      description: Idempotent even if the device session has expired.
+      responses:
+        '204':
+          description: No content.
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /onboarding:
+    get:
+      operationId: onboarding
+      tags:
+        - Donor
+      summary: List causes, organisations and checkout modes
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Onboarding' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+    post:
+      operationId: startGiving
+      tags:
+        - Donor
+      summary: Finish initial giving setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Giving' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required:
+                      - started
+                    properties:
+                      started: { type: boolean, const: true }
+                  - { $ref: '#/components/schemas/CheckoutUrl' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+        '502': { $ref: '#/components/responses/Status502' }
+  /room:
+    get:
+      operationId: getRoom
+      tags:
+        - Cabin
+      summary: Load cabin layers, wallet and news badge
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DonorRoom' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /room/collect:
+    post:
+      operationId: collect
+      tags:
+        - Cabin
+      summary: Move accrued glimmers into the wallet
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - collected
+                properties:
+                  collected: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /room/items/{id}/upgrade:
+    post:
+      operationId: upgrade
+      tags:
+        - Cabin
+      summary: Upgrade an owned item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Owned item ID.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - upgraded
+                  - level
+                  - name
+                properties:
+                  upgraded: { type: string }
+                  level: { type: integer }
+                  name: { type: string }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /shop:
+    get:
+      operationId: getShop
+      tags:
+        - Cabin
+      summary: Load five item offers, wallet and NGO loyalty rewards
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shop' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /shop/{id}:
+    get:
+      operationId: shopItem
+      tags:
+        - Cabin
+      summary: Load a room-aware item preview
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Catalog item ID.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopItemPreview' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /shop/{id}/purchase:
+    post:
+      operationId: purchase
+      tags:
+        - Cabin
+      summary: Purchase and place an eligible item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Catalog item ID.
+          schema: { type: string }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - purchased
+                properties:
+                  purchased: { type: string }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /record-player:
+    get:
+      operationId: vinylShelf
+      tags:
+        - Cabin
+      summary: List supported vinyls, owned vinyls and playing ID
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPlayer' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /record-player/vinyls/{id}/purchase:
+    post:
+      operationId: purchaseVinyl
+      tags:
+        - Cabin
+      summary: Purchase a vinyl from a supported organisation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Vinyl ID.
+          schema: { type: string }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bought
+                properties:
+                  bought: { type: string }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /record-player/playing:
+    put:
+      operationId: setPlaying
+      tags:
+        - Cabin
+      summary: Place an owned vinyl or clear the player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Playing' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Playing' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /impact:
+    get:
+      operationId: impact
+      tags:
+        - Donor
+      summary: Read giving history, impact and the thirty most recent updates
+      description: The dashboard read marks existing news as seen, matching the web client.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Impact' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /share:
+    get:
+      operationId: shareData
+      tags:
+        - Donor
+      summary: Load layers and aggregate impact for a private on-device card
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Share' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /settings:
+    get:
+      operationId: settings
+      tags:
+        - Donor
+      summary: Read giving allocation, account and payment state
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '500': { $ref: '#/components/responses/Status500' }
+    put:
+      operationId: editGiving
+      tags:
+        - Donor
+      summary: Update the monthly gift and up to four allocations
+      description:
+        For an existing Stripe subscription, use confirmAmount only after showing the quoted previous amount, requested
+        amount and effective date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Giving' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsSave' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+        '502': { $ref: '#/components/responses/Status502' }
+  /settings/time:
+    post:
+      operationId: demoTime
+      tags:
+        - Donor
+      summary: Advance the virtual clock and return newly unlocked rewards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemoTime' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - skipped
+                  - unlocked
+                properties:
+                  skipped: { type: integer }
+                  unlocked:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - name
+                        - ngoName
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        ngoName: { type: string }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '409': { $ref: '#/components/responses/Status409' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /payments/checkout:
+    get:
+      operationId: checkoutStatus
+      tags:
+        - Donor
+      summary: Refresh the authenticated donor’s native Stripe checkout status
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status: { type: string, enum: [none, pending, completed, expired] }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+        '502': { $ref: '#/components/responses/Status502' }
+  /ngo:
+    get:
+      operationId: studio
+      tags:
+        - NGO studio
+      summary: Get aggregate support, posts and reward metrics for the signed-in NGO
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Studio' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /ngo/impact:
+    put:
+      operationId: impactUnit
+      tags:
+        - NGO studio
+      summary: Set or clear the account NGO impact conversion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudioImpact' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - impactSaved
+                properties:
+                  impactSaved: { type: boolean, const: true }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /ngo/posts:
+    get:
+      operationId: listPosts
+      tags:
+        - NGO studio
+      summary: List the account NGO’s posts
+      parameters:
+        - name: limit
+          in: query
+          description: Page size.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: offset
+          in: query
+          description: Skip this many rows.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - posts
+                  - hasMore
+                properties:
+                  posts:
+                    type: array
+                    items: { $ref: '#/components/schemas/Post' }
+                  hasMore: { type: boolean }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+    post:
+      operationId: createPost
+      tags:
+        - NGO studio
+      summary: Create a post and optionally upload an image
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/PostFields' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetails' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /ngo/posts/{id}:
+    get:
+      operationId: getPost
+      tags:
+        - NGO studio
+      summary: Read an owned post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Post ID.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetails' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '500': { $ref: '#/components/responses/Status500' }
+    put:
+      operationId: editPost
+      tags:
+        - NGO studio
+      summary: Edit an owned post and preserve, replace or remove its image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Post ID.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/PostFields' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetails' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+    delete:
+      operationId: deletePost
+      tags:
+        - NGO studio
+      summary: Delete an owned post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Post ID.
+          schema: { type: string }
+      responses:
+        '204':
+          description: No content.
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /ngo/assets:
+    get:
+      operationId: listRewards
+      tags:
+        - NGO studio
+      summary: List account NGO rewards and the room preview catalog
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - catalog
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RewardListItem' }
+                  catalog:
+                    type: array
+                    items: { $ref: '#/components/schemas/Layer' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '500': { $ref: '#/components/responses/Status500' }
+    post:
+      operationId: createReward
+      tags:
+        - NGO studio
+      summary: Create an exclusive reward with level-one art
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/RewardFields' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RewardDetails' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+  /ngo/assets/{id}:
+    get:
+      operationId: getReward
+      tags:
+        - NGO studio
+      summary: Load an owned reward and room preview catalog
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Reward ID.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RewardDetails' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '500': { $ref: '#/components/responses/Status500' }
+    put:
+      operationId: editReward
+      tags:
+        - NGO studio
+      summary: Edit an owned reward and publish or deactivate it
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Reward ID.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/RewardFields' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RewardDetails' }
+        '400': { $ref: '#/components/responses/Status400' }
+        '401': { $ref: '#/components/responses/Status401' }
+        '403': { $ref: '#/components/responses/Status403' }
+        '404': { $ref: '#/components/responses/Status404' }
+        '413': { $ref: '#/components/responses/Status413' }
+        '415': { $ref: '#/components/responses/Status415' }
+        '500': { $ref: '#/components/responses/Status500' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque Charity Cabin token
+  responses:
+    Status400:
+      description: Malformed input or failed validation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status401:
+      description: Missing or invalid native session, or rejected credentials.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+    Status403:
+      description: Wrong account role, disabled feature or transport policy.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status404:
+      description: Resource does not exist or belongs to another organisation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status409:
+      description: Resource is unavailable, already exists or changed concurrently.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status413:
+      description: Request content exceeds the endpoint limit.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status415:
+      description: Unsupported content type.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status429:
+      description: Authentication request rate exceeded.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+      headers:
+        Retry-After:
+          schema: { type: integer, const: 900 }
+    Status500:
+      description: Service failed to complete the request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status502:
+      description: External payment provider is unavailable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Status503:
+      description: Local data store is unavailable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code: { type: string }
+            message: { type: string }
+    Login:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, maxLength: 256 }
+    Registration:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 256 }
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+        - ngoId
+        - onboarded
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [donor, ngo] }
+        ngoId: { type: [string, 'null'] }
+        onboarded: { type: boolean }
+    Session:
+      type: object
+      required:
+        - user
+        - expiresAt
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        expiresAt: { type: string, format: date-time }
+    NewSession:
+      type: object
+      required:
+        - token
+        - user
+        - expiresAt
+      properties:
+        token: { type: string, pattern: '^nat_[A-Za-z0-9_-]{32}$' }
+        user: { $ref: '#/components/schemas/User' }
+        expiresAt: { type: string, format: date-time }
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - icon
+        - sort
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        icon: { type: string }
+        sort: { type: integer }
+    Ngo:
+      type: object
+      required:
+        - id
+        - name
+        - shortName
+        - categoryId
+        - tagline
+        - description
+        - website
+        - color
+        - logoUrl
+        - sort
+        - impactCents
+        - impactUnitOne
+        - impactUnit
+        - impactSource
+      properties:
+        id: { type: string }
+        name: { type: string }
+        shortName: { type: string }
+        categoryId: { type: string }
+        tagline: { type: string }
+        description: { type: string }
+        website: { type: string, format: uri-reference }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+        sort: { type: integer }
+        impactCents: { type: [integer, 'null'] }
+        impactUnitOne: { type: [string, 'null'] }
+        impactUnit: { type: [string, 'null'] }
+        impactSource: { type: [string, 'null'] }
+    NgoBadge:
+      type: object
+      required:
+        - id
+        - shortName
+        - color
+        - logoUrl
+      properties:
+        id: { type: string }
+        shortName: { type: string }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+    PaymentOptions:
+      type: object
+      required:
+        - enabled
+        - skippable
+      properties:
+        enabled: { type: boolean }
+        skippable: { type: boolean }
+    Onboarding:
+      type: object
+      required:
+        - categories
+        - ngos
+        - payments
+      properties:
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+        ngos:
+          type: array
+          items: { $ref: '#/components/schemas/Ngo' }
+        payments: { $ref: '#/components/schemas/PaymentOptions' }
+    Allocation:
+      type: object
+      required:
+        - ngoId
+        - percent
+      properties:
+        ngoId: { type: string }
+        percent: { type: number, minimum: 0, maximum: 100 }
+    Giving:
+      type: object
+      required:
+        - amount
+        - allocations
+        - payment
+      properties:
+        amount: { type: integer, minimum: 1, maximum: 1000 }
+        allocations:
+          type: array
+          items: { $ref: '#/components/schemas/Allocation' }
+          minItems: 1
+          maxItems: 12
+        payment: { type: string, enum: [demo, checkout] }
+        confirmAmount: { type: integer, minimum: 1, maximum: 1000 }
+    CheckoutUrl:
+      type: object
+      required:
+        - checkoutUrl
+      properties:
+        checkoutUrl: { type: string, format: uri, pattern: '^https://checkout[.]stripe[.]com/' }
+    Wallet:
+      type: object
+      required:
+        - earned
+        - claimable
+        - balance
+        - spendable
+      properties:
+        earned: { type: integer, minimum: 0 }
+        claimable: { type: integer, minimum: 0 }
+        balance: { type: integer, minimum: 0 }
+        spendable: { type: integer, minimum: 0 }
+    Clock:
+      type: object
+      required:
+        - elapsedDays
+        - currentMonth
+        - dayInMonth
+      properties:
+        elapsedDays: { type: integer }
+        currentMonth: { type: integer }
+        dayInMonth: { type: integer }
+    Box:
+      type: object
+      required:
+        - x
+        - y
+        - w
+        - h
+      properties:
+        x: { type: integer }
+        y: { type: integer }
+        w: { type: integer, minimum: 1 }
+        h: { type: integer, minimum: 1 }
+    Art:
+      type: object
+      required:
+        - url
+        - box
+      properties:
+        url: { type: string, format: uri-reference }
+        box: { $ref: '#/components/schemas/Box' }
+    UpgradeNext:
+      type: object
+      required:
+        - level
+        - cost
+        - readyAt
+        - ready
+        - daysLeft
+        - buildDays
+        - progress
+      properties:
+        level: { type: integer, enum: [2, 3] }
+        cost: { type: integer, minimum: 0 }
+        readyAt: { type: integer }
+        ready: { type: boolean }
+        daysLeft: { type: integer }
+        buildDays: { type: integer }
+        progress: { type: number }
+    Upgrade:
+      type: object
+      required:
+        - level
+        - maxLevel
+        - next
+      properties:
+        level: { type: integer }
+        maxLevel: { type: integer }
+        next:
+          oneOf:
+            - { $ref: '#/components/schemas/UpgradeNext' }
+            - { type: 'null' }
+    Exclusive:
+      type: object
+      required:
+        - ngoName
+        - color
+        - logoUrl
+        - requiredMonths
+      properties:
+        ngoName: { type: string }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+        requiredMonths: { type: integer }
+    VinylArt:
+      type: object
+      required:
+        - id
+        - title
+        - ngoName
+        - color
+        - logoUrl
+      properties:
+        id: { type: string }
+        title: { type: string }
+        ngoName: { type: string }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+    Vinyl:
+      type: object
+      required:
+        - id
+        - title
+        - ngoName
+        - color
+        - logoUrl
+        - description
+        - price
+        - ngoId
+      properties:
+        id: { type: string }
+        title: { type: string }
+        ngoName: { type: string }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+        description: { type: string }
+        price: { type: integer, minimum: 0 }
+        ngoId: { type: string }
+    Layer:
+      type: object
+      required:
+        - id
+        - name
+        - url
+        - z
+        - box
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string, format: uri-reference }
+        z: { type: integer }
+        box: { $ref: '#/components/schemas/Box' }
+        upgrade: { $ref: '#/components/schemas/Upgrade' }
+        exclusive: { $ref: '#/components/schemas/Exclusive' }
+        vinyl:
+          oneOf:
+            - { $ref: '#/components/schemas/VinylArt' }
+            - { type: 'null' }
+    DonorRoom:
+      type: object
+      required:
+        - layers
+        - unreadNews
+        - wallet
+        - clock
+        - user
+      properties:
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/Layer' }
+        unreadNews: { type: integer, minimum: 0 }
+        wallet: { $ref: '#/components/schemas/Wallet' }
+        clock: { $ref: '#/components/schemas/Clock' }
+        user:
+          type: object
+          required:
+            - name
+            - monthlyAmount
+            - signupBonus
+            - timeOffsetDays
+          properties:
+            name: { type: string }
+            monthlyAmount: { type: integer }
+            signupBonus: { type: integer }
+            timeOffsetDays: { type: integer }
+    Loyalty:
+      type: object
+      required:
+        - ngoId
+        - ngoName
+        - ngoColor
+        - ngoLogoUrl
+        - supporting
+        - months
+        - required
+        - unlocked
+        - remaining
+        - ratio
+      properties:
+        ngoId: { type: string }
+        ngoName: { type: string }
+        ngoColor: { type: string }
+        ngoLogoUrl: { type: [string, 'null'] }
+        supporting: { type: boolean }
+        months: { type: integer }
+        required: { type: integer }
+        unlocked: { type: boolean }
+        remaining: { type: integer }
+        ratio: { type: number }
+    Item:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - price
+        - kind
+        - z
+        - parentId
+        - thumbUrl
+        - ngoId
+        - requiredMonths
+        - active
+        - sort
+        - createdAt
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer, minimum: 0 }
+        kind: { type: string, enum: [wall, rug, floor] }
+        z: { type: integer }
+        parentId: { type: [string, 'null'] }
+        thumbUrl: { type: [string, 'null'] }
+        ngoId: { type: [string, 'null'] }
+        requiredMonths: { type: [integer, 'null'] }
+        active: { type: boolean }
+        sort: { type: integer }
+        createdAt: { type: string, format: date-time }
+    CatalogItem:
+      allOf:
+        - { $ref: '#/components/schemas/Item' }
+        - type: object
+          required:
+            - art
+            - levels
+            - owned
+            - available
+            - loyalty
+          properties:
+            art: { $ref: '#/components/schemas/Art' }
+            levels: { type: integer }
+            owned: { type: boolean }
+            available: { type: boolean }
+            loyalty:
+              oneOf:
+                - { $ref: '#/components/schemas/Loyalty' }
+                - { type: 'null' }
+    LoyaltyReward:
+      type: object
+      required:
+        - id
+        - name
+        - url
+        - thumbUrl
+        - owned
+        - loyalty
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string, format: uri-reference }
+        thumbUrl: { type: [string, 'null'] }
+        owned: { type: boolean }
+        loyalty: { $ref: '#/components/schemas/Loyalty' }
+    Shop:
+      type: object
+      required:
+        - offers
+        - rewards
+        - wallet
+      properties:
+        offers:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogItem' }
+        rewards:
+          type: array
+          items: { $ref: '#/components/schemas/LoyaltyReward' }
+        wallet: { $ref: '#/components/schemas/Wallet' }
+    ShopItemPreview:
+      type: object
+      required:
+        - item
+        - layers
+        - parentName
+        - wallet
+        - monthlyAmount
+      properties:
+        item: { $ref: '#/components/schemas/CatalogItem' }
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/Layer' }
+        parentName: { type: [string, 'null'] }
+        wallet: { $ref: '#/components/schemas/Wallet' }
+        monthlyAmount: { type: integer, minimum: 1, maximum: 1000 }
+    RecordPlayer:
+      type: object
+      required:
+        - store
+        - collection
+        - onPlayer
+        - wallet
+      properties:
+        store:
+          type: array
+          items: { $ref: '#/components/schemas/Vinyl' }
+        collection:
+          type: array
+          items: { $ref: '#/components/schemas/Vinyl' }
+        onPlayer: { type: [string, 'null'] }
+        wallet: { $ref: '#/components/schemas/Wallet' }
+    Playing:
+      type: object
+      required:
+        - vinylId
+      properties:
+        vinylId: { type: [string, 'null'] }
+    Post:
+      type: object
+      required:
+        - id
+        - ngoId
+        - title
+        - body
+        - imageUrl
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string }
+        ngoId: { type: string }
+        title: { type: string }
+        body: { type: string }
+        imageUrl: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    News:
+      allOf:
+        - { $ref: '#/components/schemas/Post' }
+        - type: object
+          required:
+            - ngoName
+            - ngoColor
+            - ngoLogo
+            - isNew
+          properties:
+            ngoName: { type: string }
+            ngoColor: { type: string }
+            ngoLogo: { type: [string, 'null'] }
+            isNew: { type: boolean }
+    ImpactUnit:
+      type: object
+      required:
+        - one
+        - many
+        - source
+      properties:
+        one: { type: string }
+        many: { type: string }
+        source: { type: [string, 'null'] }
+    ImpactProgress:
+      type: object
+      required:
+        - count
+        - progress
+      properties:
+        count: { type: integer }
+        progress: { type: number }
+    SupportedNgo:
+      type: object
+      required:
+        - id
+        - name
+        - shortName
+        - color
+        - logoUrl
+        - website
+        - percent
+        - months
+        - cents
+        - unit
+        - impact
+      properties:
+        id: { type: string }
+        name: { type: string }
+        shortName: { type: string }
+        color: { type: string }
+        logoUrl: { type: [string, 'null'] }
+        website: { type: string, format: uri-reference }
+        percent: { type: number }
+        months: { type: integer }
+        cents: { type: integer, minimum: 0 }
+        unit:
+          oneOf:
+            - { $ref: '#/components/schemas/ImpactUnit' }
+            - { type: 'null' }
+        impact:
+          oneOf:
+            - { $ref: '#/components/schemas/ImpactProgress' }
+            - { type: 'null' }
+    GiftPart:
+      type: object
+      required:
+        - id
+        - shortName
+        - color
+        - cents
+      properties:
+        id: { type: string }
+        shortName: { type: string }
+        color: { type: string }
+        cents: { type: integer, minimum: 0 }
+    HistoryMonth:
+      type: object
+      required:
+        - month
+        - date
+        - parts
+      properties:
+        month: { type: integer }
+        date: { type: string, format: date-time }
+        parts:
+          type: array
+          items:
+            type: object
+            required:
+              - ngoId
+              - cents
+            properties:
+              ngoId: { type: string }
+              cents: { type: integer, minimum: 0 }
+    Impact:
+      type: object
+      required:
+        - totalCents
+        - monthsGiving
+        - monthlyAmount
+        - nextGiftInDays
+        - split
+        - current
+        - past
+        - history
+        - news
+        - newsNgos
+      properties:
+        totalCents: { type: integer, minimum: 0 }
+        monthsGiving: { type: integer, minimum: 0 }
+        monthlyAmount: { type: integer, minimum: 1, maximum: 1000 }
+        nextGiftInDays: { type: [integer, 'null'] }
+        split:
+          type: array
+          items: { $ref: '#/components/schemas/GiftPart' }
+        current:
+          type: array
+          items: { $ref: '#/components/schemas/SupportedNgo' }
+        past:
+          type: array
+          items: { $ref: '#/components/schemas/SupportedNgo' }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryMonth' }
+        news:
+          type: array
+          items: { $ref: '#/components/schemas/News' }
+        newsNgos:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - shortName
+              - color
+            properties:
+              id: { type: string }
+              shortName: { type: string }
+              color: { type: string }
+    Share:
+      type: object
+      required:
+        - layers
+        - stats
+      properties:
+        layers:
+          type: array
+          items: { $ref: '#/components/schemas/Layer' }
+        stats:
+          type: object
+          required:
+            - name
+            - totalCents
+            - since
+            - ngos
+          properties:
+            name: { type: string }
+            totalCents: { type: integer, minimum: 0 }
+            since: { type: [integer, 'null'] }
+            ngos:
+              type: array
+              items:
+                type: object
+                required:
+                  - name
+                  - color
+                properties:
+                  name: { type: string }
+                  color: { type: string }
+    Subscription:
+      type: object
+      required:
+        - amount
+        - nextPayment
+      properties:
+        amount: { type: integer, minimum: 1, maximum: 1000 }
+        nextPayment: { type: integer }
+    Settings:
+      type: object
+      required:
+        - allocations
+        - ngos
+        - email
+        - monthlyAmount
+        - timeOffsetDays
+        - payments
+      properties:
+        allocations:
+          type: array
+          items: { $ref: '#/components/schemas/Allocation' }
+        ngos:
+          type: array
+          items: { $ref: '#/components/schemas/NgoBadge' }
+        email: { type: string }
+        monthlyAmount: { type: integer, minimum: 1, maximum: 1000 }
+        timeOffsetDays: { type: integer }
+        payments:
+          allOf:
+            - { $ref: '#/components/schemas/PaymentOptions' }
+            - type: object
+              required:
+                - subscribed
+                - subscription
+                - stripeDonor
+              properties:
+                subscribed: { type: boolean }
+                subscription:
+                  oneOf:
+                    - { $ref: '#/components/schemas/Subscription' }
+                    - { type: 'null' }
+                stripeDonor: { type: boolean }
+    SettingsSave:
+      oneOf:
+        - { $ref: '#/components/schemas/CheckoutUrl' }
+        - type: object
+          required:
+            - saved
+            - changed
+          properties:
+            saved: { type: boolean, const: true }
+            changed:
+              oneOf:
+                - { $ref: '#/components/schemas/Subscription' }
+                - { type: 'null' }
+        - type: object
+          required:
+            - confirm
+          properties:
+            confirm:
+              type: object
+              required:
+                - from
+                - to
+                - nextPayment
+              properties:
+                from: { type: integer, minimum: 1, maximum: 1000 }
+                to: { type: integer, minimum: 1, maximum: 1000 }
+                nextPayment: { type: integer }
+    DemoTime:
+      type: object
+      required:
+        - days
+      properties:
+        days: { type: integer, enum: [1, 7, 30] }
+    Studio:
+      type: object
+      required:
+        - ngo
+        - stats
+        - buckets
+      properties:
+        ngo: { $ref: '#/components/schemas/Ngo' }
+        stats:
+          type: object
+          required:
+            - totalCents
+            - donors
+            - activeSupporters
+            - posts
+            - rewards
+          properties:
+            totalCents: { type: integer, minimum: 0 }
+            donors: { type: integer }
+            activeSupporters: { type: integer }
+            posts: { type: integer }
+            rewards: { type: integer }
+        buckets:
+          type: array
+          items:
+            type: object
+            required:
+              - label
+              - min
+              - max
+              - n
+            properties:
+              label: { type: string }
+              min: { type: integer }
+              max: { type: [integer, 'null'] }
+              n: { type: integer }
+    StudioImpact:
+      type: object
+      required:
+        - costCents
+      properties:
+        costCents: { type: [integer, 'null'], minimum: 1 }
+        one: { type: string, maxLength: 80 }
+        many: { type: string, maxLength: 80 }
+        source: { type: string, maxLength: 500 }
+    PostFields:
+      type: object
+      required:
+        - title
+        - body
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        image: { type: string, format: binary }
+        removeImage: { type: string }
+    Sprite:
+      type: object
+      required:
+        - itemId
+        - level
+        - url
+        - x
+        - y
+        - w
+        - h
+        - offsets
+      properties:
+        itemId: { type: string }
+        level: { type: integer, enum: [1, 2, 3] }
+        url: { type: string, format: uri-reference }
+        x: { type: integer }
+        y: { type: integer }
+        w: { type: integer, minimum: 1 }
+        h: { type: integer, minimum: 1 }
+        offsets:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: array
+            items: { type: integer }
+            minItems: 2
+            maxItems: 2
+    Reward:
+      allOf:
+        - { $ref: '#/components/schemas/Item' }
+        - type: object
+          required:
+            - sprites
+          properties:
+            sprites:
+              type: array
+              items: { $ref: '#/components/schemas/Sprite' }
+    RewardListItem:
+      allOf:
+        - { $ref: '#/components/schemas/Item' }
+        - type: object
+          required:
+            - url
+            - owners
+          properties:
+            url: { type: string, format: uri-reference }
+            owners: { type: integer }
+    RewardFields:
+      type: object
+      required:
+        - name
+        - description
+        - price
+        - requiredMonths
+        - kind
+        - z
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        price: { type: integer, minimum: 1, maximum: 500 }
+        requiredMonths: { type: integer, minimum: 1, maximum: 36 }
+        kind: { type: string, enum: [wall, rug, floor] }
+        z: { type: integer, minimum: 0, maximum: 100000 }
+        active: { type: string, enum: ['on'] }
+        thumb: { type: string, format: binary }
+        removeThumb: { type: string }
+        layer1: { type: string, format: binary }
+        x1: { type: integer }
+        y1: { type: integer }
+        w1: { type: integer }
+        h1: { type: integer }
+        layer2: { type: string, format: binary }
+        x2: { type: integer }
+        y2: { type: integer }
+        w2: { type: integer }
+        h2: { type: integer }
+        removeLayer2: { type: string }
+        layer3: { type: string, format: binary }
+        x3: { type: integer }
+        y3: { type: integer }
+        w3: { type: integer }
+        h3: { type: integer }
+        removeLayer3: { type: string }
+    RewardDetails:
+      type: object
+      required:
+        - asset
+        - catalog
+      properties:
+        asset: { $ref: '#/components/schemas/Reward' }
+        catalog:
+          type: array
+          items: { $ref: '#/components/schemas/Layer' }
+    PostDetails:
+      type: object
+      required:
+        - post
+      properties:
+        post: { $ref: '#/components/schemas/Post' }

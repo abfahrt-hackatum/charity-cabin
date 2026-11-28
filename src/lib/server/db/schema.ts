@@ -83,6 +83,27 @@ export const session = sqliteTable('session', {
 	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
 });
 
+export const nativeAuthRateLimit = sqliteTable(
+	'native_auth_rate_limit',
+	{
+		key: text('key').primaryKey().notNull(),
+		window: integer('window').notNull(),
+		attempts: integer('attempts').notNull()
+	},
+	(t) => [index('native_auth_rate_limit_window').on(t.window)]
+);
+
+export const nativeCheckout = sqliteTable('native_checkout', {
+	userId: text('user_id')
+		.primaryKey()
+		.notNull()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	attempt: text('attempt').notNull(),
+	fingerprint: text('fingerprint').notNull(),
+	expiresAt: integer('expires_at').notNull(),
+	stripeId: text('stripe_id')
+});
+
 export const allocation = sqliteTable(
 	'allocation',
 	{
@@ -140,6 +161,8 @@ export const item = sqliteTable('item', {
 	z: integer('z').notNull().default(10000),
 	/** Item this one rests on (e.g. a candle on the fireplace); offered only once the parent is owned. */
 	parentId: text('parent_id'),
+	/** Optimistic guard for NGO artwork and metadata edits. */
+	editRevision: text('edit_revision'),
 	/** Optional dedicated shop thumbnail; otherwise the level-1 sprite is shown. */
 	thumbUrl: text('thumb_url'),
 	/** Set for NGO-exclusive loyalty items. */
@@ -255,3 +278,9 @@ export type Item = typeof item.$inferSelect;
 export type ItemSprite = typeof itemSprite.$inferSelect;
 export type NewsPost = typeof newsPost.$inferSelect;
 export type Vinyl = typeof vinyl.$inferSelect;
+
+export function publicItem(item: Item): Omit<Item, 'editRevision'> {
+	const { editRevision, ...fields } = item;
+	void editRevision;
+	return fields;
+}

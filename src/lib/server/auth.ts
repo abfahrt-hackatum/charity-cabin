@@ -9,7 +9,7 @@ const SESSION_DAYS = 30;
 const hex = (buf: ArrayBuffer) =>
 	[...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-async function hashToken(token: string) {
+export async function sha256(token: string) {
 	return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
 }
 
@@ -21,10 +21,15 @@ function newToken() {
 		.replaceAll('=', '');
 }
 
-export async function createSession(cookies: Cookies, userId: string, secure: boolean) {
-	const token = newToken();
+export async function issueSession(userId: string, native = false) {
+	const token = (native ? 'nat_' : '') + newToken();
 	const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
-	await db.insert(schema.session).values({ id: await hashToken(token), userId, expiresAt });
+	await db.insert(schema.session).values({ id: await sha256(token), userId, expiresAt });
+	return { token, expiresAt };
+}
+
+export async function createSession(cookies: Cookies, userId: string, secure: boolean) {
+	const { token, expiresAt } = await issueSession(userId);
 	cookies.set(SESSION_COOKIE, token, {
 		path: '/',
 		httpOnly: true,
@@ -35,7 +40,7 @@ export async function createSession(cookies: Cookies, userId: string, secure: bo
 }
 
 export async function validateSession(token: string) {
-	const id = await hashToken(token);
+	const id = await sha256(token);
 	const [row] = await db
 		.select({ user: schema.user, session: schema.session })
 		.from(schema.session)
@@ -58,8 +63,12 @@ export async function validateSession(token: string) {
 	return row;
 }
 
+export async function revokeSession(token: string) {
+	await db.delete(schema.session).where(eq(schema.session.id, await sha256(token)));
+}
+
 export async function invalidateSession(cookies: Cookies) {
 	const token = cookies.get(SESSION_COOKIE);
-	if (token) await db.delete(schema.session).where(eq(schema.session.id, await hashToken(token)));
+	if (token && !token.startsWith('nat_')) await revokeSession(token);
 	cookies.delete(SESSION_COOKIE, { path: '/' });
 }
