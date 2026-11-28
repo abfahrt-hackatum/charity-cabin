@@ -22,6 +22,9 @@
 	<div class="mt-16 flex items-center gap-14" in:rise={{ delay: 420 }}>
 		<div class="qr">
 			<QrCode url={APP_URL} size={300} label="QR code to open Charity Cabin" />
+			<p class="mt-4 text-center text-[34px] leading-none font-bold text-mocha">
+				charity-cabin.org
+			</p>
 		</div>
 		<div>
 			<p class="font-heading text-[64px] leading-none font-semibold">Thank you!</p>

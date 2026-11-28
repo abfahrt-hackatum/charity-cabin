@@ -18,13 +18,13 @@
 			icon: 'calendar',
 			color: 'var(--color-sage)',
 			title: 'Give monthly',
-			text: 'Choose impactful NGOs and donate every month.'
+			text: 'Choose impactful NGOs and back them all year.'
 		},
 		{
 			icon: 'glimmer',
 			color: 'var(--color-mustard)',
 			title: 'Earn Glimmers',
-			text: 'Every euro becomes a Glimmer to spend in the app.'
+			text: 'Each euro you give becomes one Glimmer.'
 		},
 		{
 			icon: 'home',
@@ -36,7 +36,7 @@
 			icon: 'heart',
 			color: 'var(--color-periwinkle)',
 			title: 'See your impact',
-			text: 'See how much each NGO got and what it paid for.'
+			text: 'Track what each NGO received and what it paid for.'
 		}
 	];
 	const logos = $derived(ngos.filter((n) => n.logoUrl).slice(0, 12));
@@ -48,7 +48,7 @@
 		Turn monthly giving into a cozy game.
 	</h2>
 	<p class="mt-5 text-[42px] font-bold text-mocha" in:rise={{ delay: 160 }}>
-		The money goes to real NGOs. You get a cozy cabin that grows as you give.
+		The money goes to real NGOs. You get a cabin that grows as you give.
 	</p>
 </div>
 

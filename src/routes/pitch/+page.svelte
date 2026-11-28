@@ -397,7 +397,7 @@
 								match: { path: '/onboarding', step: 2 }
 							},
 							{ title: 'Choose a monthly amount and pay', match: { path: '/onboarding', step: 3 } },
-							{ title: 'Get your cabin and a welcome gift', match: { path: '/room' } }
+							{ title: 'Move into your cabin with a welcome gift', match: { path: '/room' } }
 						]}
 					/>
 				{:else if current.id === 'later'}
@@ -406,13 +406,13 @@
 						kicker="Live demo, 4 months later"
 						headline="Your giving builds your cabin"
 						items={[
-							{ title: 'Collect the Glimmers you received', match: { path: '/room' } },
+							{ title: 'Collect your daily Glimmers', match: { path: '/room' } },
 							{
-								title: 'Spend them on a cozier bed',
+								title: 'Spend them to upgrade the bed',
 								match: { path: '/room', sheet: ': upgrade' }
 							},
 							{
-								title: 'Unlock NGO exclusives by supporting them long-term.',
+								title: 'Unlock NGO exclusives by staying loyal',
 								match: { path: '/shop' }
 							}
 						]}
@@ -431,7 +431,7 @@
 							},
 							{ title: 'News straight from the NGOs', match: { path: '/impact', section: 'News' } }
 						]}
-						footer="Your own impact, in real results."
+						footer="More than a game: real results."
 					/>
 				{:else if current.id === 'end'}
 					<End />
