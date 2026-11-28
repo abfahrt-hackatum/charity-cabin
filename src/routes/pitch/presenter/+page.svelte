@@ -7,6 +7,7 @@
 	import { onMount } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Readiness from '#lib/pitch/Readiness.svelte';
 	import {
 		CHANNEL,
 		PITCH_SECONDS,
@@ -86,6 +87,7 @@
 			<div>
 				<h1 class="text-4xl">Waiting for the deck</h1>
 				<p class="mt-3 text-xl text-mocha">Open /pitch in another window and press S there.</p>
+				<div class="mx-auto mt-8 w-[360px] text-left"><Readiness /></div>
 			</div>
 		</div>
 	{:else}
@@ -170,6 +172,8 @@
 						</li>
 					{/each}
 				</ol>
+
+				<Readiness />
 			</aside>
 		</div>
 	{/if}

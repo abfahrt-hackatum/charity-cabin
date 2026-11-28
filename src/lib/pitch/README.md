@@ -41,4 +41,22 @@ returning to the room after buying keeps "Shop" ticked. Renaming a heading the d
 Each persona is reset whenever the phone switches to it (moving between slides of the same
 persona keeps its progress). **Reset demo accounts** in the speaker view resets all three.
 
-Fallback: record the demo once (screen recording) in case the venue network fails.
+## Offline and slow wifi
+
+The speaker view has a **Ready to present** card (also shown while it waits for the deck). It
+says whether every app file (code, fonts, room art, NGO logos, uploaded media) is stored on this
+laptop, how fast the server answers, and whether the deck runs locally or from the internet.
+
+- A service worker (`src/service-worker/index.ts`) downloads all files on the first visit and
+  serves them from the cache, so art never waits for the network. Open `/pitch` and the speaker
+  view once before the talk, and wait for "193 of 193 stored" (the count changes with the build).
+  `npm run dev` does not store files (no service worker there); present from a build.
+- Pages and the database still need the server. For a talk that must work with no internet at
+  all, run the app on the laptop: `npm run pitch:local` (migrates the local D1, builds, serves on
+  http://localhost:4173), then open http://localhost:4173/pitch. The card then says "Everything
+  runs on this laptop, no internet needed". Personas reset on the local database by themselves.
+- If the server goes away mid-talk, the slides keep working (a reload shows the last copy of
+  `/pitch`); only the live phone cannot load pages. The card turns red and says so.
+- The QR code on the last slide still points to the deployed site, for the audience's phones.
+
+Fallback: record the demo once (screen recording) in case the laptop itself fails.
