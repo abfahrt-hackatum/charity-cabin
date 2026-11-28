@@ -19,7 +19,8 @@
 	"r2_buckets": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "charity-cabin"
+			"bucket_name": "charity-cabin",
+			"jurisdiction": "eu"
 		}
 	],
 	// Preview deployments (non-production branches) intentionally share production storage.
@@ -35,7 +36,8 @@
 		"r2_buckets": [
 			{
 				"binding": "MEDIA",
-				"bucket_name": "charity-cabin"
+				"bucket_name": "charity-cabin",
+				"jurisdiction": "eu"
 			}
 		]
 	},
