@@ -149,10 +149,24 @@
 		</section>
 	{/if}
 
-	<!-- 1 + 2 · impact per NGO, mine and the community's -->
+	{#snippet source(href: string | null | undefined)}
+		{#if href}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- external link -->
+			<a
+				{href}
+				target="_blank"
+				rel="noopener"
+				class="ml-1 inline-block align-[-2px] text-mocha"
+				aria-label="Source of this estimate"
+			>
+				<Icon name="external" size={16} />
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{/if}
+	{/snippet}
+
+	<!-- impact per NGO: only what the donor's own gifts funded -->
 	{#snippet impactCard(ngo: (typeof data.current)[number], past: boolean)}
-		{@const others = ngo.community.supporters - (past ? 0 : 1)}
-		{@const team = ngo.community.impact?.count ?? 0}
 		{@const mine = ngo.impact?.count ?? 0}
 		<li class={['card p-4', { 'opacity-80': past }]}>
 			<div class="flex items-center gap-3">
@@ -160,58 +174,42 @@
 				<div class="min-w-0 flex-1">
 					<p class="font-heading text-lg leading-tight font-semibold">{ngo.shortName}</p>
 					<p class="text-sm text-mocha">
-						{plural(ngo.months, 'month')}{past ? ' · paused' : ` · ${ngo.percent}% of your gift`}
+						{euro(ngo.cents)} given{past ? ', paused' : ' so far'}
 					</p>
 				</div>
-				<p class="font-heading text-lg font-semibold tabular-nums">{euro(ngo.cents)}</p>
 			</div>
 
 			{#if ngo.unit && ngo.impact}
-				<div class="mt-4">
+				{@const money = ngo.unit.one.startsWith('€')}
+				<div class="mt-3">
 					{#if mine > 0}
-						<p class="font-heading text-2xl leading-tight font-semibold">
-							≈ {num(mine)} <span class="text-lg">{unitLabel(mine, ngo.unit)}</span>
-						</p>
-						<p class="text-sm text-mocha">funded by you</p>
-					{:else if team > 0 && others > 0}
-						<!-- not alone yet, but the community did: lead with the shared result -->
-						<p class="font-heading text-2xl leading-tight font-semibold">
-							≈ {num(team)} <span class="text-lg">{unitLabel(team, ngo.unit)}</span>
-						</p>
-						<p class="text-sm text-mocha">
-							funded together by you and {plural(others, 'other supporter')}
+						<!-- one inline line on a shared baseline, so it wraps cleanly and the icon follows the text -->
+						<p class="font-heading text-lg leading-snug font-semibold">
+							<span class="text-mocha">≈</span>
+							<span class="text-2xl">{money ? '€' : ''}{num(mine)}</span>
+							{money
+								? ngo.unit.many.replace(/^€\s*/, '')
+								: unitLabel(mine, ngo.unit)}{@render source(ngo.unit.source)}
 						</p>
 					{:else}
-						<p class="font-heading text-lg leading-tight font-semibold">
-							Your first {ngo.unit.one} is on its way
+						<!-- the one moment progress tells the story: the first unit is on its way -->
+						<p class="font-heading text-lg leading-snug font-semibold">
+							Your first {ngo.unit.one} is on its way{@render source(ngo.unit.source)}
 						</p>
-					{/if}
-					{#if !past}
-						<div class="mt-3">
-							<ProgressBar
-								value={ngo.impact.progress}
-								color={ngo.color}
-								label="Your next {ngo.unit.one}"
-							/>
-						</div>
-					{/if}
-					<p class="mt-1.5 flex justify-between gap-3 text-xs text-mocha">
-						<span>
-							{#if !past}Your {mine > 0 ? 'next' : 'first'}
-								{ngo.unit.one}: {Math.round(ngo.impact.progress * 100)}% funded{/if}
-						</span>
-						{#if ngo.unit.source}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-							<a href={ngo.unit.source} target="_blank" rel="noopener" class="underline">
-								source
-							</a>
+						{#if !past}
+							<div class="mt-2">
+								<ProgressBar
+									value={ngo.impact.progress}
+									color={ngo.color}
+									label="Your first {ngo.unit.one}: {Math.round(ngo.impact.progress * 100)}% funded"
+								/>
+							</div>
 						{/if}
-					</p>
+					{/if}
 				</div>
 			{:else if ngo.months > 0}
 				<p class="mt-3 text-sm text-mocha">
-					{plural(ngo.months, 'month')} of steady, plannable income{#if ngo.community.cents > ngo.cents}
-						· {euro(ngo.community.cents)} from all supporters{/if}
+					{plural(ngo.months, 'month')} of steady, plannable income
 				</p>
 			{/if}
 		</li>

@@ -100,9 +100,7 @@
 			<h2 class="flex items-center gap-2 text-xl">
 				<Icon name="gift" class="text-clay" /> Supporter rewards
 			</h2>
-			<p class="mt-1 text-sm text-mocha">
-				Exclusive items from your organisations. Keep giving monthly to unlock them.
-			</p>
+			<p class="mt-1 text-sm text-mocha">Keep giving monthly to unlock exclusive items.</p>
 			<ul class="mt-3 flex flex-col divide-y-2 divide-line card">
 				{#each data.rewards as r (r.id)}
 					<li class="flex items-center gap-3 p-3">
@@ -114,10 +112,31 @@
 							class="h-14 w-14 shrink-0 {r.loyalty.unlocked ? '' : 'opacity-50 grayscale'}"
 						/>
 						<div class="min-w-0 flex-1">
-							<p class="truncate font-bold">{r.name}</p>
-							<p class="text-xs text-mocha">
-								{r.loyalty.ngoName} · {r.loyalty.required} months of support
-							</p>
+							<!-- status sits on the name's line, so the progress bar can use the full width -->
+							<div class="flex items-baseline justify-between gap-2">
+								<p class="truncate font-bold">{r.name}</p>
+								{#if r.owned}
+									<span
+										class="flex shrink-0 items-center gap-1 self-center text-sm font-bold text-sage"
+									>
+										<Icon name="check" size={16} /> In your cabin
+									</span>
+								{:else if r.loyalty.unlocked}
+									<a
+										href={resolve('/(app)/shop/[id]', { id: r.id })}
+										class="flex shrink-0 items-center gap-1 self-center text-sm font-bold text-clay"
+									>
+										<Icon name="sparkle" size={16} class="text-mustard" /> Unlocked
+									</a>
+								{:else}
+									<span class="flex shrink-0 items-center gap-1 self-center text-sm text-mocha">
+										<Icon name="lock" size={16} />
+										in {r.loyalty.remaining}
+										{r.loyalty.remaining === 1 ? 'month' : 'months'}
+									</span>
+								{/if}
+							</div>
+							<p class="truncate text-xs text-mocha">{r.loyalty.ngoName}</p>
 							{#if !r.loyalty.unlocked}
 								<div class="mt-1.5">
 									<ProgressBar
@@ -129,23 +148,6 @@
 								</div>
 							{/if}
 						</div>
-						{#if r.owned}
-							<span class="flex items-center gap-1 text-sm font-bold text-sage">
-								<Icon name="check" size={16} /> In your cabin
-							</span>
-						{:else if r.loyalty.unlocked}
-							<a
-								href={resolve('/(app)/shop/[id]', { id: r.id })}
-								class="flex items-center gap-1 text-sm font-bold text-clay"
-							>
-								<Icon name="sparkle" size={16} class="text-mustard" /> Unlocked
-							</a>
-						{:else}
-							<span class="flex items-center gap-1 text-sm text-mocha">
-								<Icon name="lock" size={16} />
-								{r.loyalty.remaining} mo
-							</span>
-						{/if}
 					</li>
 				{/each}
 			</ul>

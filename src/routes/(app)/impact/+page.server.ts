@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, sum } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sum } from 'drizzle-orm';
 import { DAY_MS, MONTH_DAYS, impactUnits, splitDonation } from '#lib/domain.js';
 import { getAllocations, monthsPerNgo, newsSeenSince, userClock } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			newsNgos: []
 		};
 
-	const [ngos, news, history, community, supporters] = await Promise.all([
+	const [ngos, news, history] = await Promise.all([
 		db.select().from(schema.ngo).where(inArray(schema.ngo.id, ngoIds)),
 		db
 			.select({ post: schema.newsPost })
@@ -41,33 +41,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.from(schema.donation)
 			.where(eq(schema.donation.userId, user.id))
 			.groupBy(schema.donation.monthIndex, schema.donation.ngoId)
-			.orderBy(asc(schema.donation.monthIndex)),
-		// everything all Charity Cabin donors gave to these NGOs
-		db
-			.select({
-				ngoId: schema.donation.ngoId,
-				cents: sum(schema.donation.amountCents).mapWith(Number)
-			})
-			.from(schema.donation)
-			.where(inArray(schema.donation.ngoId, ngoIds))
-			.groupBy(schema.donation.ngoId),
-		db
-			.select({ ngoId: schema.allocation.ngoId, n: count() })
-			.from(schema.allocation)
-			.where(and(inArray(schema.allocation.ngoId, ngoIds), gt(schema.allocation.percent, 0)))
-			.groupBy(schema.allocation.ngoId)
+			.orderBy(asc(schema.donation.monthIndex))
 	]);
 
 	const pct = new Map(allocs.map((a) => [a.ngoId, a.percent]));
-	const communityCents = new Map(community.map((r) => [r.ngoId, r.cents]));
-	const supporterCount = new Map(supporters.map((r) => [r.ngoId, r.n]));
 
 	const rows = ngos
 		.map((n) => {
 			const m = months.get(n.id);
 			const monthsSupported = m?.months ?? 0;
 			const cents = m?.cents ?? 0;
-			const allCents = communityCents.get(n.id) ?? 0;
 			return {
 				id: n.id,
 				name: n.name,
@@ -86,12 +69,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 								source: n.impactSource
 							}
 						: null,
-				impact: impactUnits(cents, n.impactCents),
-				community: {
-					cents: allCents,
-					supporters: supporterCount.get(n.id) ?? 0,
-					impact: impactUnits(allCents, n.impactCents)
-				}
+				impact: impactUnits(cents, n.impactCents)
 			};
 		})
 		.sort((a, b) => b.percent - a.percent || b.cents - a.cents);
