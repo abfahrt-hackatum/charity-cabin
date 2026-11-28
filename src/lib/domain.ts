@@ -108,7 +108,7 @@ export function normalisePercents(values: number[]): number[] {
 }
 
 /** One row of the "Share your 100%" sliders. */
-export type SplitRow = { id: string; name: string; color: string };
+export type SplitRow = { id: string; name: string; color: string; logoUrl?: string | null };
 
 /**
  * Sets share `index` to `value` (0–100) and spreads the rest over the other shares in proportion to

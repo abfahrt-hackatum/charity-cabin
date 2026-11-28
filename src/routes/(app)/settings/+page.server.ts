@@ -16,7 +16,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const [allocations, ngos] = await Promise.all([
 		getAllocations(locals.user!.id),
 		db
-			.select({ id: schema.ngo.id, shortName: schema.ngo.shortName, color: schema.ngo.color })
+			.select({
+				id: schema.ngo.id,
+				shortName: schema.ngo.shortName,
+				color: schema.ngo.color,
+				logoUrl: schema.ngo.logoUrl
+			})
 			.from(schema.ngo)
 			.orderBy(asc(schema.ngo.shortName))
 	]);

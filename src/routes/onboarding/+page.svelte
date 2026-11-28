@@ -67,7 +67,7 @@
 	const splitRows = $derived(
 		chosen.flatMap((id) => {
 			const n = ngoById.get(id);
-			return n ? [{ id, name: n.shortName, color: n.color }] : [];
+			return n ? [{ id, name: n.shortName, color: n.color, logoUrl: n.logoUrl }] : [];
 		})
 	);
 	const monthly = $derived(custom ? Math.max(0, Math.round(Number(custom)) || 0) : amount);

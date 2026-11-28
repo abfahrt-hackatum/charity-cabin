@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { normalisePercents, rebalance, type SplitRow } from '#lib/domain.js';
+	import NgoLogo from './NgoLogo.svelte';
 
 	/**
 	 * "Share your 100%": a stacked bar plus one slider per row. Moving a slider adjusts the others so
@@ -43,12 +44,18 @@
 	{#each rows as row, i (row.id)}
 		<div class="card rounded-[18px] p-5">
 			<div class="flex items-center gap-3">
-				<span class="h-3.5 w-3.5 shrink-0 rounded-full" style:background={row.color}></span>
-				{#if title}
-					<span class="min-w-0 flex-1">{@render title(row, i)}</span>
-				{:else}
-					<span class="min-w-0 flex-1 truncate font-heading text-lg font-semibold">{row.name}</span>
-				{/if}
+				<NgoLogo name={row.name} logoUrl={row.logoUrl} color={row.color} size={40} />
+				<!-- the dot sits right next to the name and ties the row to its segment in the bar above -->
+				<span class="flex min-w-0 flex-1 items-center gap-1.5">
+					<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={row.color}></span>
+					{#if title}
+						<span class="min-w-0 flex-1">{@render title(row, i)}</span>
+					{:else}
+						<span class="min-w-0 flex-1 truncate font-heading text-lg font-semibold">
+							{row.name}
+						</span>
+					{/if}
+				</span>
 				<span class="font-heading text-2xl font-semibold tabular-nums">{shares[i] ?? 0}%</span>
 				{@render actions?.(row, i)}
 			</div>

@@ -38,7 +38,8 @@
 		picks.map((id) => ({
 			id,
 			name: ngoById.get(id)?.shortName ?? id,
-			color: ngoById.get(id)?.color ?? '#8A6550'
+			color: ngoById.get(id)?.color ?? '#8A6550',
+			logoUrl: ngoById.get(id)?.logoUrl ?? null
 		}))
 	);
 	const available = (current?: string) =>
