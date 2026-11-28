@@ -150,7 +150,7 @@
 	// ---- live phone ----
 	let phoneSrc = $state<string | null>(null);
 	let interlude = $state<string | null>(null);
-	let phone = $state<PhoneContext>({ path: null, onboardingStep: null, section: null });
+	let phone = $state<PhoneContext>({ path: null, onboardingStep: null, section: null, sheet: null });
 	let frameEl: HTMLIFrameElement | undefined;
 	let loadedKey: string | null = null;
 	let loadedWho: string | null = null;
@@ -191,7 +191,7 @@
 		loadedWho = target.who;
 		// until the new page has loaded, the old one must not drive the slide text
 		frameEl = undefined;
-		phone = { path: null, onboardingStep: null, section: null };
+		phone = { path: null, onboardingStep: null, section: null, sheet: null };
 	}
 
 	/** Asks the app in the phone to open `to` client-side (see routes/+layout.svelte). */
@@ -238,20 +238,23 @@
 		try {
 			const doc = frameEl?.contentDocument;
 			const view = frameEl?.contentWindow;
-			if (!doc || !view) return { path: null, onboardingStep: null, section: null };
+			if (!doc || !view) return { path: null, onboardingStep: null, section: null, sheet: null };
 			const steps = [...doc.querySelectorAll('ol[aria-label="Progress"] > li')];
 			const currentStep = steps.findIndex((li) => li.getAttribute('aria-current') === 'step');
 			// the last section heading that made it into the upper half of the screen
 			const section = [...doc.querySelectorAll('main section h2')]
 				.filter((h) => h.getBoundingClientRect().top < view.innerHeight * 0.5)
 				.at(-1);
+			// a floating bottom sheet (ItemSheet), e.g. an item's upgrade sheet in the room
+			const sheet = doc.querySelector('section.sheet-in[aria-label]');
 			return {
 				path: doc.location.pathname,
 				onboardingStep: currentStep >= 0 ? currentStep : null,
-				section: section?.textContent?.trim() ?? null
+				section: section?.textContent?.trim() ?? null,
+				sheet: sheet?.getAttribute('aria-label') ?? null
 			};
 		} catch {
-			return { path: null, onboardingStep: null, section: null };
+			return { path: null, onboardingStep: null, section: null, sheet: null };
 		}
 	}
 
@@ -305,7 +308,8 @@
 			if (
 				next.path !== phone.path ||
 				next.onboardingStep !== phone.onboardingStep ||
-				next.section !== phone.section
+				next.section !== phone.section ||
+				next.sheet !== phone.sheet
 			)
 				phone = next;
 		}, 300);
@@ -391,15 +395,12 @@
 				{:else if current.id === 'later'}
 					<LiveSteps
 						{phone}
-						kicker="Live demo · 4 months later"
+						kicker="Live demo, 4 months later"
 						headline="A home built by giving"
 						items={[
 							{ title: 'Collect today’s Glimmers', match: { path: '/room' } },
-							{ title: 'Shop for something new', match: { path: '/shop' } },
-							{
-								title: 'Stay loyal, unlock NGO exclusives',
-								match: [{ path: '/shop', section: 'Supporter rewards' }, { path: '/settings' }]
-							}
+							{ title: 'Upgrade your fireplace', match: { path: '/room', sheet: ': upgrade' } },
+							{ title: 'Stay loyal, unlock NGO exclusives', match: { path: '/shop' } }
 						]}
 						footer="Every month you stay makes your cabin cozier."
 					/>

@@ -94,8 +94,8 @@ export const SLIDES: Slide[] = [
 		notes: [
 			'Fast forward four months of giving.',
 			'Every day new Glimmers drip in: collect them.',
-			'Spend them in the shop, the new piece shows up right in the room.',
-			'[shop, scroll down] Stay long enough and NGOs unlock exclusive items: loyalty you can see.'
+			'[tap the plus on the fireplace] Spend them on upgrades: the fireplace gets cozier.',
+			'[shop] Stay loyal and NGOs unlock exclusive items: WWF just unlocked this jungle plant. Buy it, and it shows up right in the room.'
 		]
 	},
 	{
@@ -129,10 +129,15 @@ export type PhoneContext = {
 	onboardingStep: number | null;
 	/** Text of the section heading (h2) the phone is scrolled to, null near the top. */
 	section: string | null;
+	/** Label of the open bottom sheet (e.g. "Fireplace: upgrade"), null when none is open. */
+	sheet: string | null;
 };
 
-/** A page (path prefix) of the app, optionally an onboarding step or a section heading on it. */
-export type PhoneMatch = { path: string; step?: number; section?: string };
+/**
+ * A page (path prefix) of the app, optionally an onboarding step, a section heading on it or an
+ * open bottom sheet whose label ends with `sheet`.
+ */
+export type PhoneMatch = { path: string; step?: number; section?: string; sheet?: string };
 
 /** A line of text next to the phone. */
 export type LiveItem = {

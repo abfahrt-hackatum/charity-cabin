@@ -28,7 +28,8 @@
 	const matchesOne = (m: PhoneMatch) =>
 		!!phone.path?.startsWith(m.path) &&
 		(m.step === undefined || m.step === phone.onboardingStep) &&
-		(m.section === undefined || !!phone.section?.startsWith(m.section));
+		(m.section === undefined || !!phone.section?.startsWith(m.section)) &&
+		(m.sheet === undefined || !!phone.sheet?.endsWith(m.sheet));
 	const matches = (m: LiveItem['match']) =>
 		!!m && (Array.isArray(m) ? m.some(matchesOne) : matchesOne(m));
 
