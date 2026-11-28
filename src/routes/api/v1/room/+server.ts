@@ -6,10 +6,9 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = endpoint(async ({ locals }) => {
 	const user = donor(locals);
 	await syncDonations(user);
-	const [{ layers, unreadNews }, wallet] = await Promise.all([getRoom(user), getWallet(user)]);
+	const [room, wallet] = await Promise.all([getRoom(user), getWallet(user)]);
 	return {
-		layers,
-		unreadNews,
+		...room,
 		wallet,
 		clock: userClock(user),
 		user: {

@@ -1151,6 +1151,7 @@ components:
       required:
         - layers
         - unreadNews
+        - unlockedRewards
         - wallet
         - clock
         - user
@@ -1159,6 +1160,10 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Layer' }
         unreadNews: { type: integer, minimum: 0 }
+        unlockedRewards:
+          type: integer
+          minimum: 0
+          description: Unlocked exclusive rewards for currently supported organisations that the donor can buy and does not own.
         wallet: { $ref: '#/components/schemas/Wallet' }
         clock: { $ref: '#/components/schemas/Clock' }
         user:

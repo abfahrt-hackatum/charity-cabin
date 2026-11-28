@@ -208,6 +208,20 @@ function isIsoDate(value) {
 	return typeof value === 'string' && new Date(value).toISOString() === value;
 }
 
+test('room reward count changes when a supporter unlocks and buys a reward', async () => {
+	const { token } = await register('room-reward@example.org');
+	const plan = { ...giving(), allocations: [{ ngoId: 'wwf', percent: 100 }] };
+	expectStatus(await api('/onboarding', { token, method: 'POST', body: plan }), 200);
+	const room = async () => expectStatus(await api('/room', { token }), 200);
+	assert.equal((await room()).unlockedRewards, 0);
+	for (let month = 1; month < 5; month++) {
+		expectStatus(await api('/settings/time', { token, method: 'POST', body: { days: 30 } }), 200);
+	}
+	assert.equal((await room()).unlockedRewards, 1);
+	expectStatus(await api('/shop/hanging-plant-left/purchase', { token, method: 'POST' }), 201);
+	assert.equal((await room()).unlockedRewards, 0);
+});
+
 test('fresh donor onboarding and web/native consistency, glimmers, shop, time and impact', async () => {
 	const { token } = await register('flow@example.org', 'Integration traveler');
 	const choices = expectStatus(await api('/onboarding', { token }), 200);

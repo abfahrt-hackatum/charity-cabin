@@ -14,8 +14,12 @@ import { db, schema } from './db';
 import type { User } from './db/schema';
 
 export async function getRoom(user: User) {
-	const [layers, unreadNews] = await Promise.all([getRoomLayers(user), unreadNewsCount(user)]);
-	return { layers, unreadNews };
+	const [layers, unreadNews, unlocked] = await Promise.all([
+		getRoomLayers(user),
+		unreadNewsCount(user),
+		unlockedRewards(user)
+	]);
+	return { layers, unreadNews, unlockedRewards: unlocked };
 }
 
 /** NGO exclusives the donor has unlocked but not bought yet (badge on the room's Shop button). */

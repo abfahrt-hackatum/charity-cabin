@@ -73,7 +73,7 @@ All paths in this table are relative to `/api/v1`.
 | Any             | `GET /health`, `POST /auth/login`, `POST /auth/register`                                       | Local D1 availability and native sign-in.                                                |
 | Signed-in       | `GET, DELETE /auth/session`                                                                    | Recheck identity or revoke the session.                                                  |
 | Donor           | `GET, POST /onboarding`                                                                        | Categories, NGO choices, giving split, and mocked or Stripe start.                       |
-| Onboarded donor | `GET /room`, `POST /room/collect`, `POST /room/items/{id}/upgrade`                             | Renderable ordered art, wallet, unread news, glimmer claims, and upgrade state.          |
+| Onboarded donor | `GET /room`, `POST /room/collect`, `POST /room/items/{id}/upgrade`                             | Ordered room art, wallet, unread news, unlocked rewards, glimmer claims and upgrades.    |
 | Onboarded donor | `GET /shop`, `GET /shop/{id}`, `POST /shop/{id}/purchase`                                      | Five rotating offers, loyalty milestones, item previews and placement.                   |
 | Onboarded donor | `GET /record-player`, `POST /record-player/vinyls/{id}/purchase`, `PUT /record-player/playing` | Store, collection, and owned vinyl placement or removal.                                 |
 | Onboarded donor | `GET /impact`, `GET /share`, `GET, PUT /settings`, `POST /settings/time`                       | Impact history and news, private card data, giving settings and demo clock.              |
