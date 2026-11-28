@@ -16,13 +16,14 @@
 	/** High error correction leaves room for the logo in the middle. */
 	const qr = $derived(encode(url, { ecc: 'H', border: 0 }));
 	const n = $derived(qr.size);
-	/** Logo tile in modules, odd so it sits exactly on the centre; about 7% of the area. */
+	/** Gap for the logo in modules, odd so it sits exactly on the centre; about 7% of the area. */
 	const hole = $derived(Math.round(n * 0.27) | 1);
 	const lo = $derived((n - hole) / 2);
+	/** Logo box in modules: the house fills about 80% of it, a margin to the dots. */
+	const logo = $derived(hole);
 	const inFinder = (x: number, y: number) =>
 		(x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-	const inHole = (x: number, y: number) =>
-		x >= lo - 0.5 && x < lo + hole + 0.5 && y >= lo - 0.5 && y < lo + hole + 0.5;
+	const inHole = (x: number, y: number) => x >= lo && x < lo + hole && y >= lo && y < lo + hole;
 
 	/** Data modules as one path of round dots. */
 	const dots = $derived.by(() => {
@@ -57,12 +58,13 @@
 		     to decode in testing) -->
 		<rect x={fx + 2} y={fy + 2} width="3" height="3" fill="var(--color-cocoa)" />
 	{/each}
-	<rect x={lo} y={lo} width={hole} height={hole} rx={hole * 0.28} fill="var(--color-peach)" />
+	<!-- just the house on the card, centred in the gap among the dots; the house sits 1.5 px
+	     low in its 48 px box (y 6 to 45), so the box moves up by that much -->
 	<image
 		href="/cabin/logo.svg"
-		x={lo + hole * 0.14}
-		y={lo + hole * 0.12}
-		width={hole * 0.72}
-		height={hole * 0.72}
+		x={n / 2 - logo / 2}
+		y={n / 2 - logo / 2 - (logo * 1.5) / 48}
+		width={logo}
+		height={logo}
 	/>
 </svg>
