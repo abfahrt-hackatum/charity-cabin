@@ -1,21 +1,20 @@
 import { error, fail } from '@sveltejs/kit';
 import { and, eq, sql } from 'drizzle-orm';
 import { glimmers, virtualNow } from '#lib/domain.js';
-import {
-	getRoomLayers,
-	getWallet,
-	unreadNewsCount,
-	walletForSpending
-} from '#lib/server/account.js';
+import { getCatalog, getRoomLayers, getWallet, walletForSpending } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const [layers, unreadNews] = await Promise.all([
+	const [layers, catalog] = await Promise.all([
 		getRoomLayers(locals.user!),
-		unreadNewsCount(locals.user!)
+		getCatalog(locals.user!)
 	]);
-	return { layers, unreadNews };
+	// NGO exclusives the donor has unlocked but not bought yet: a badge on the Shop button
+	const unlocked = catalog.filter(
+		(i) => i.available && i.loyalty?.unlocked && i.loyalty.supporting
+	).length;
+	return { layers, unlocked };
 };
 
 export const actions = {

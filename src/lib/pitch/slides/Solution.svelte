@@ -18,25 +18,25 @@
 			icon: 'calendar',
 			color: 'var(--color-sage)',
 			title: 'Give monthly',
-			text: 'Pick causes and real NGOs, split one monthly donation.'
+			text: 'Choose impactful NGOs and back them all year.'
 		},
 		{
 			icon: 'glimmer',
 			color: 'var(--color-mustard)',
 			title: 'Earn Glimmers',
-			text: '1 € = 1 Glimmer, dripping in every day.'
+			text: 'Each euro you give becomes one Glimmer.'
 		},
 		{
 			icon: 'home',
 			color: 'var(--color-terracotta)',
 			title: 'Build your cabin',
-			text: 'Furniture, upgrades and NGO exclusives for loyal givers.'
+			text: 'Spend Glimmers on furniture and NGO exclusives.'
 		},
 		{
 			icon: 'heart',
 			color: 'var(--color-periwinkle)',
 			title: 'See your impact',
-			text: 'Your total per NGO, months given, news from the field.'
+			text: 'Track what each NGO received and what it paid for.'
 		}
 	];
 	const logos = $derived(ngos.filter((n) => n.logoUrl).slice(0, 12));
@@ -44,9 +44,11 @@
 
 <div class="absolute top-[100px] left-[140px] w-[1640px]">
 	<p class="kicker" in:rise>Our solution</p>
-	<h2 class="mt-6 text-[88px] leading-[1.05]" in:rise={{ delay: 80 }}>Make monthly giving fun.</h2>
+	<h2 class="mt-6 text-[88px] leading-[1.05]" in:rise={{ delay: 80 }}>
+		Turn monthly giving into a cozy game.
+	</h2>
 	<p class="mt-5 text-[42px] font-bold text-mocha" in:rise={{ delay: 160 }}>
-		A cozy game that rewards staying, and shows what your money does.
+		The money goes to real NGOs. You get a cabin that grows as you give.
 	</p>
 </div>
 
@@ -65,7 +67,7 @@
 				{/if}
 			</span>
 			<h3 class="mt-7 text-[40px] leading-tight">{card.title}</h3>
-			<p class="mt-3 text-[30px] leading-snug font-bold text-mocha">{card.text}</p>
+			<p class="mt-3 text-[34px] leading-snug font-bold text-mocha">{card.text}</p>
 		</div>
 	{/each}
 </div>
@@ -75,8 +77,7 @@
 	in:rise={{ delay: 950 }}
 >
 	<p class="mr-4 shrink-0 text-[30px] font-bold text-mocha">
-		<span class="font-heading text-[40px] font-semibold text-cocoa">{ngos.length}</span> real NGOs
-		in
+		Pick NGOs in
 		<span class="font-heading text-[40px] font-semibold text-cocoa">{causeCount}</span> causes
 	</p>
 	{#each logos as ngo (ngo.id)}

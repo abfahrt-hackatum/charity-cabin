@@ -11,10 +11,10 @@
 	let { step }: { step: number } = $props();
 
 	const W = 1640;
-	const H = 560;
-	const PAD = { left: 20, right: 240, top: 30, bottom: 70 };
+	const H = 600;
+	const PAD = { left: 20, right: 330, top: 40, bottom: 84 };
 	const WEEKS = 26;
-	const MAX = 440;
+	const MAX = 300;
 	const NEED = 100;
 	const QUAKE = 10;
 	const BEFORE = 68;
@@ -25,15 +25,15 @@
 	/** Donations in week w (in % of the monthly need). */
 	function value(w: number) {
 		const before = BEFORE + 5 * Math.sin(w * 1.7);
-		const after = 54 + 4 * Math.sin(w * 1.3);
+		const after = 34 + 4 * Math.sin(w * 1.3);
 		const blend = Math.min(1, Math.max(0, (w - 11) / 3));
 		const base = (1 - blend) * before + blend * after;
 		const spike =
 			w < QUAKE
 				? 0
 				: w < QUAKE + 0.6
-					? 350 * ((w - QUAKE) / 0.6) ** 1.5
-					: 350 * Math.exp(-(w - QUAKE - 0.6) * 1.4);
+					? 235 * ((w - QUAKE) / 0.6) ** 1.5
+					: 235 * Math.exp(-(w - QUAKE - 0.6) * 1.4);
 		return base + spike;
 	}
 
@@ -47,7 +47,7 @@
 			.map((w, i) => `${i ? 'L' : 'M'}${x(w).toFixed(1)},${y(Math.min(NEED, value(w))).toFixed(1)}`)
 			.join('') + `L${x(WEEKS)},${y(NEED)}L${x(0)},${y(NEED)}Z`;
 
-	const REVEAL = [QUAKE - 0.3, QUAKE + 1.4, WEEKS, WEEKS];
+	const REVEAL = [QUAKE - 0.3, QUAKE + 0.6, WEEKS, WEEKS];
 	const reveal = new Tween(0, { easing: cubicInOut });
 	$effect(() => {
 		const target = REVEAL[Math.min(step, REVEAL.length - 1)];
@@ -77,7 +77,7 @@
 	<!-- month axis -->
 	<line x1={x(0)} x2={x(WEEKS)} y1={H - PAD.bottom} y2={H - PAD.bottom} class="axis" />
 	{#each MONTHS as m, i (m)}
-		<text x={x(i * (WEEKS / 6) + WEEKS / 12)} y={H - 18} class="month">{m}</text>
+		<text x={x(i * (WEEKS / 6) + WEEKS / 12)} y={H - 16} class="month">{m}</text>
 	{/each}
 
 	<!-- shortfall (last step) -->
@@ -86,24 +86,24 @@
 	<!-- level before the quake, for comparison once it drops -->
 	<g class="fadeable" class:on={step >= 2}>
 		<line x1={x(0)} x2={x(WEEKS)} y1={y(BEFORE)} y2={y(BEFORE)} class="before" />
-		<text x={x(WEEKS) + 20} y={y(BEFORE) + 14} class="label small">before</text>
+		<text x={x(WEEKS) + 24} y={y(BEFORE) + 34} class="label small">before</text>
 	</g>
 
 	<!-- monthly need -->
 	<line x1={x(0)} x2={x(WEEKS)} y1={y(NEED)} y2={y(NEED)} class="need" />
-	<text x={x(WEEKS) + 20} y={y(NEED) + 4} class="label">monthly need</text>
+	<text x={x(WEEKS) + 24} y={y(NEED) + 2} class="label">monthly need</text>
 
 	<!-- earthquake marker -->
 	<g class="fadeable" class:on={step >= 1}>
 		<line x1={x(QUAKE)} x2={x(QUAKE)} y1={y(MAX) + 10} y2={H - PAD.bottom} class="quake" />
-		<rect x={x(QUAKE) + 18} y={y(MAX) - 2} width="210" height="56" rx="28" class="pill" />
-		<text x={x(QUAKE) + 123} y={y(MAX) + 36} class="pill-text">Earthquake</text>
+		<rect x={x(QUAKE) + 52} y={y(MAX) - 10} width="290" height="76" rx="38" class="pill" />
+		<text x={x(QUAKE) + 197} y={y(MAX) + 41} class="pill-text">Earthquake</text>
 	</g>
 
 	<!-- donations -->
 	<path d={line} class="donations" clip-path="url(#reveal)" />
-	<circle cx={tip.x} cy={tip.y} r="16" class="tip-ring" />
-	<circle cx={tip.x} cy={tip.y} r="9" class="tip" />
+	<circle cx={tip.x} cy={tip.y} r="26" class="tip-ring" />
+	<circle cx={tip.x} cy={tip.y} r="14" class="tip" />
 </svg>
 
 <style>
@@ -113,37 +113,37 @@
 	}
 	.axis {
 		stroke: var(--color-line);
-		stroke-width: 3;
+		stroke-width: 4;
 	}
 	.month {
 		fill: var(--color-mocha);
-		font-size: 28px;
+		font-size: 40px;
 		text-anchor: middle;
 	}
 	.need {
 		stroke: var(--color-sage);
-		stroke-width: 5;
-		stroke-dasharray: 16 12;
+		stroke-width: 8;
+		stroke-dasharray: 22 16;
 		stroke-linecap: round;
 	}
 	.before {
-		stroke: var(--color-caramel);
-		stroke-width: 3;
-		stroke-dasharray: 3 10;
+		stroke: var(--color-mocha);
+		stroke-width: 5;
+		stroke-dasharray: 2 14;
 		stroke-linecap: round;
 	}
 	.label {
 		fill: var(--color-sage);
-		font-size: 32px;
+		font-size: 44px;
 	}
 	.label.small {
-		fill: var(--color-caramel);
-		font-size: 28px;
+		fill: var(--color-mocha);
+		font-size: 40px;
 	}
 	.donations {
 		fill: none;
 		stroke: var(--color-clay);
-		stroke-width: 7;
+		stroke-width: 12;
 		stroke-linejoin: round;
 		stroke-linecap: round;
 	}
@@ -155,8 +155,8 @@
 	}
 	.quake {
 		stroke: var(--color-cocoa);
-		stroke-width: 3;
-		stroke-dasharray: 6 8;
+		stroke-width: 5;
+		stroke-dasharray: 8 12;
 	}
 	.pill {
 		fill: var(--color-cocoa);
@@ -165,11 +165,11 @@
 		fill: var(--color-cream);
 		font-family: var(--font-heading);
 		font-weight: 600;
-		font-size: 30px;
+		font-size: 42px;
 		text-anchor: middle;
 	}
 	.gap {
-		fill: rgb(217 111 79 / 0.22);
+		fill: rgb(217 111 79 / 0.3);
 		opacity: 0;
 		transition: opacity 700ms ease;
 	}

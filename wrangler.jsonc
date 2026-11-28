@@ -54,6 +54,8 @@
 			}
 		]
 	},
-	"workers_dev": true,
+	// served on our own domain only; previews of other branches keep their preview URLs
+	"routes": [{ "pattern": "charity-cabin.org", "custom_domain": true }],
+	"workers_dev": false,
 	"preview_urls": true
 }

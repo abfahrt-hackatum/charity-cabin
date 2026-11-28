@@ -194,9 +194,14 @@
 			aria-label="Main"
 		>
 			{#each actions as a (a.href)}
-				{@const badge = a.label === 'Impact' ? data.unreadNews : 0}
+				<!-- only unlocked NGO exclusives get a badge; news waits on the impact page -->
+				{@const badge = a.label === 'Shop' ? data.unlocked : 0}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-				<a href={a.href} class="group" aria-label={badge ? `${a.label} (${badge} new)` : a.label}>
+				<a
+					href={a.href}
+					class="group"
+					aria-label={badge ? `${a.label} (${badge} unlocked)` : a.label}
+				>
 					<span
 						class="relative grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition group-active:translate-y-[2px] group-active:shadow-none"
 					>

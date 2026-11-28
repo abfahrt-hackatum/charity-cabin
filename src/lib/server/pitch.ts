@@ -38,7 +38,8 @@ export async function resetFreshPersona() {
 		timeOffsetDays: 0,
 		tokensCollected: 0,
 		signupBonus: 0,
-		newsSeenAt: null,
+		// signs up today with nothing unread
+		newsSeenAt: new Date(),
 		stripeCustomerId: null,
 		stripeSubscriptionId: null
 	};

@@ -65,7 +65,7 @@ export const user = sqliteTable('user', {
 	tokensCollected: integer('tokens_collected').notNull().default(0),
 	/** Welcome gift in tokens (= first monthly amount), granted once when giving starts. */
 	signupBonus: integer('signup_bonus').notNull().default(0),
-	/** When the donor last opened the impact page (unread news badge). */
+	/** When the donor last opened the impact page (news posted since then is marked new). */
 	newsSeenAt: integer('news_seen_at', { mode: 'timestamp_ms' }),
 	/** Stripe customer / subscription (null when payments are mocked or skipped). */
 	stripeCustomerId: text('stripe_customer_id'),

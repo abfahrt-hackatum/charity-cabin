@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sectionSnap } from '#lib/sectionSnap.js';
 	import { resolve } from '$app/paths';
 	import CumulativeChart from '#lib/components/CumulativeChart.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -72,7 +73,7 @@
 
 <svelte:head><title>Your impact · Charity Cabin</title></svelte:head>
 
-<main class="min-h-dvh px-5 pt-6 pb-10">
+<main class="min-h-dvh px-5 pt-6 pb-10" {@attach sectionSnap}>
 	<PageHeader
 		title="Your impact"
 		back={resolve('/(app)/room')}
@@ -245,11 +246,6 @@
 	<section class="mt-8">
 		<h2 class="flex items-center gap-2 text-xl">
 			<Icon name="news" /> News from your organisations
-			{#if newCount}
-				<span class="rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">
-					{newCount} new
-				</span>
-			{/if}
 		</h2>
 		{#if data.newsNgos.length > 1}
 			<div class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Filter">

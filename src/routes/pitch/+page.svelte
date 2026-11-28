@@ -390,24 +390,33 @@
 						kicker="Live demo"
 						headline="Start giving in a minute"
 						items={[
-							{ title: 'Pick the causes you love', match: { path: '/onboarding', step: 0 } },
-							{ title: 'Meet real NGOs', match: { path: '/onboarding', step: 1 } },
-							{ title: 'Share your 100%', match: { path: '/onboarding', step: 2 } },
-							{ title: 'Choose a monthly amount', match: { path: '/onboarding', step: 3 } },
-							{ title: 'Your cabin + a welcome gift', match: { path: '/room' } }
+							{ title: 'Pick the causes you care about', match: { path: '/onboarding', step: 0 } },
+							{ title: 'Get matched with real NGOs', match: { path: '/onboarding', step: 1 } },
+							{
+								title: 'Split your donation between them',
+								match: { path: '/onboarding', step: 2 }
+							},
+							{ title: 'Choose a monthly amount and pay', match: { path: '/onboarding', step: 3 } },
+							{ title: 'Move into your cabin with a welcome gift', match: { path: '/room' } }
 						]}
 					/>
 				{:else if current.id === 'later'}
 					<LiveSteps
 						{phone}
 						kicker="Live demo, 4 months later"
-						headline="A home built by giving"
+						headline="Your giving builds your cabin"
 						items={[
-							{ title: 'Collect today’s Glimmers', match: { path: '/room' } },
-							{ title: 'Upgrade your fireplace', match: { path: '/room', sheet: ': upgrade' } },
-							{ title: 'Stay loyal, unlock NGO exclusives', match: { path: '/shop' } }
+							{ title: 'Collect your daily Glimmers', match: { path: '/room' } },
+							{
+								title: 'Spend them to upgrade the bed',
+								match: { path: '/room', sheet: ': upgrade' }
+							},
+							{
+								title: 'Unlock NGO exclusives by staying loyal',
+								match: { path: '/shop' }
+							}
 						]}
-						footer="Every month you stay makes your cabin cozier."
+						footer="The longer you give, the cozier your cabin gets."
 					/>
 				{:else if current.id === 'impact'}
 					<LiveSteps
@@ -415,14 +424,14 @@
 						kicker="Live demo"
 						headline="Real impact, made visible"
 						items={[
-							{ title: 'Every euro, per NGO', match: { path: '/impact' } },
+							{ title: 'How much you gave to each NGO', match: { path: '/impact' } },
 							{
-								title: 'What your donation funds',
+								title: 'What your money made happen',
 								match: { path: '/impact', section: 'What your donation does' }
 							},
 							{ title: 'News straight from the NGOs', match: { path: '/impact', section: 'News' } }
 						]}
-						footer="Not just a game: you see what your giving does."
+						footer="More than a game: real results."
 					/>
 				{:else if current.id === 'end'}
 					<End />
