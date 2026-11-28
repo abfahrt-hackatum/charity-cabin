@@ -4,7 +4,7 @@
 	import QrCode from '../QrCode.svelte';
 
 	/** The deployed app: each scan gets its own guest cabin (routes/try), no login needed. */
-	const APP_URL = 'https://dev-charity-cabin.cloudflare-016.workers.dev/try';
+	const APP_URL = 'https://charity-cabin.org/try';
 </script>
 
 <!-- mirrors the title slide (same sun, sparkles, logo and title spot), so the name is the last
@@ -22,8 +22,8 @@
 	<div class="mt-16 flex items-center gap-14" in:rise={{ delay: 420 }}>
 		<div class="qr">
 			<QrCode url={APP_URL} size={300} label="QR code to open Charity Cabin" />
-			<p class="mt-4 text-center text-[34px] leading-none font-bold text-mocha">
-				charity-cabin.org
+			<p class="mt-4 text-center text-[31px] leading-none font-bold text-mocha">
+				charity-cabin.org/try
 			</p>
 		</div>
 		<div>

@@ -104,3 +104,6 @@ The monthly gift is a Stripe subscription, paid via Stripe Checkout. Code:
 `wrangler.jsonc` declares the `DB` (D1) and `MEDIA` (R2) bindings without IDs, so Wrangler creates
 them on the first deploy. Set the deploy command to `npm run deploy` so migrations run on every
 deploy. To reset local data, delete `.wrangler/state` and run `npm run db:migrate:local`.
+
+Production runs on the custom domain https://charity-cabin.org (`routes` in `wrangler.jsonc`);
+the `workers.dev` address is off. Branches other than `main` still get preview URLs.
