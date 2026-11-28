@@ -219,8 +219,8 @@
 		<h2 class="flex items-center gap-2 text-xl"><Icon name="forward" /> Demo time machine</h2>
 		<p class="mt-1 text-sm text-mocha">
 			{data.payments.stripeDonor
-				? 'Your donations come from real Stripe payments, so this only moves the glimmer drip.'
-				: 'Donations are simulated. Jump ahead to see daily glimmers and loyalty rewards.'}
+				? 'Real payments come from Stripe. Months you skip ahead are added as simulated donations, so you can see glimmers, impact and loyalty rewards grow.'
+				: 'Donations are simulated. Jump ahead to see daily glimmers, impact and loyalty rewards.'}
 			{#if data.user.timeOffsetDays}<span class="font-bold">
 					You are {data.user.timeOffsetDays} days in the future.
 				</span>{/if}

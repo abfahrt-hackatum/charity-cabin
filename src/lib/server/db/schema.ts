@@ -38,7 +38,13 @@ export const ngo = sqliteTable('ngo', {
 	color: text('color').notNull(),
 	/** Logo (square icon) served from static/ngos/, shown in onboarding. */
 	logoUrl: text('logo_url'),
-	sort: integer('sort').notNull().default(0)
+	sort: integer('sort').notNull().default(0),
+	/** Impact unit: one unit (e.g. "kg of trash removed") costs this many cents. Null = no unit. */
+	impactCents: integer('impact_cents'),
+	impactUnitOne: text('impact_unit_one'),
+	impactUnit: text('impact_unit'),
+	/** Where the NGO publishes this figure (shown as "Source" next to the estimate). */
+	impactSource: text('impact_source')
 });
 
 export const user = sqliteTable('user', {
@@ -59,6 +65,8 @@ export const user = sqliteTable('user', {
 	tokensCollected: integer('tokens_collected').notNull().default(0),
 	/** Welcome gift in tokens (= first monthly amount), granted once when giving starts. */
 	signupBonus: integer('signup_bonus').notNull().default(0),
+	/** When the donor last opened the impact page (unread news badge). */
+	newsSeenAt: integer('news_seen_at', { mode: 'timestamp_ms' }),
 	/** Stripe customer / subscription (null when payments are mocked or skipped). */
 	stripeCustomerId: text('stripe_customer_id'),
 	stripeSubscriptionId: text('stripe_subscription_id'),

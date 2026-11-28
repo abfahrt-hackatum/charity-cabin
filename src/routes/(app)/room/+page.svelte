@@ -129,14 +129,23 @@
 			aria-label="Main"
 		>
 			{#each actions as a (a.href)}
+				{@const badge = a.label === 'Impact' ? data.unreadNews : 0}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
 				<a
 					href={a.href}
-					class="grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition active:translate-y-[2px] active:shadow-none"
-					aria-label={a.label}
+					class="relative grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition active:translate-y-[2px] active:shadow-none"
+					aria-label={badge ? `${a.label} (${badge} new)` : a.label}
 					title={a.label}
 				>
 					<Icon name={a.icon} size={24} />
+					{#if badge}
+						<span
+							class="absolute -top-1 -right-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-card bg-clay px-1 text-xs font-bold text-white"
+							aria-hidden="true"
+						>
+							{badge > 9 ? '9+' : badge}
+						</span>
+					{/if}
 				</a>
 			{/each}
 		</nav>

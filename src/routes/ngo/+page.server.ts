@@ -1,6 +1,8 @@
 import { and, count, countDistinct, eq, isNotNull, sql, sum } from 'drizzle-orm';
 import { db, schema } from '#lib/server/db/index.js';
-import type { PageServerLoad } from './$types';
+import { fail } from '@sveltejs/kit';
+import { requireNgo, text } from '#lib/server/ngo.js';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent }) => {
 	const { ngo } = await parent();
@@ -50,3 +52,34 @@ export const load: PageServerLoad = async ({ parent }) => {
 		buckets
 	};
 };
+
+export const actions = {
+	/** Impact unit shown to donors ("≈ 12 school meals"). Empty cost removes it. */
+	impact: async ({ request, locals }) => {
+		const { ngoId } = requireNgo(locals);
+		const data = await request.formData();
+		const euros = Number(text(data, 'euros').replace(',', '.'));
+		const one = text(data, 'one').slice(0, 80);
+		const many = text(data, 'many').slice(0, 80) || one;
+		const source = text(data, 'source').slice(0, 500);
+		const cleared = !text(data, 'euros');
+		if (!cleared && (!(euros > 0) || !one))
+			return fail(400, { impactError: 'Add a cost above 0 € and what one unit is.' });
+		if (source && !/^https?:\/\//.test(source))
+			return fail(400, { impactError: 'The source must be a web link (https://…).' });
+		await db
+			.update(schema.ngo)
+			.set(
+				cleared
+					? { impactCents: null, impactUnitOne: null, impactUnit: null, impactSource: null }
+					: {
+							impactCents: Math.round(euros * 100),
+							impactUnitOne: one,
+							impactUnit: many,
+							impactSource: source || null
+						}
+			)
+			.where(eq(schema.ngo.id, ngoId));
+		return { impactSaved: true };
+	}
+} satisfies Actions;

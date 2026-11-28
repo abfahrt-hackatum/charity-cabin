@@ -1,12 +1,16 @@
 import { error, fail } from '@sveltejs/kit';
 import { and, eq, sql } from 'drizzle-orm';
 import { glimmers, virtualNow } from '#lib/domain.js';
-import { getRoomLayers, getWallet } from '#lib/server/account.js';
+import { getRoomLayers, getWallet, unreadNewsCount } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	return { layers: await getRoomLayers(locals.user!) };
+	const [layers, unreadNews] = await Promise.all([
+		getRoomLayers(locals.user!),
+		unreadNewsCount(locals.user!)
+	]);
+	return { layers, unreadNews };
 };
 
 export const actions = {

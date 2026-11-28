@@ -3,6 +3,7 @@ import {
 	DAY_MS,
 	clock,
 	earnedTokens,
+	impactUnits,
 	loyaltyProgress,
 	normalisePercents,
 	pickOffers,
@@ -217,5 +218,18 @@ describe('signupBonus', () => {
 	it('is granted only once', () => {
 		expect(signupBonus({ subscriptionStart: null, signupBonus: 20 }, 50)).toBe(20);
 		expect(signupBonus({ subscriptionStart: new Date(), signupBonus: 0 }, 50)).toBe(0);
+	});
+});
+
+describe('impactUnits', () => {
+	it('counts whole units and the progress towards the next one', () => {
+		expect(impactUnits(10_000, 4000)).toEqual({ count: 2, progress: 0.5 });
+	});
+	it('reports progress before the first unit is funded', () => {
+		expect(impactUnits(1000, 4000)).toEqual({ count: 0, progress: 0.25 });
+	});
+	it('returns null without a unit', () => {
+		expect(impactUnits(1000, null)).toBeNull();
+		expect(impactUnits(1000, 0)).toBeNull();
 	});
 });

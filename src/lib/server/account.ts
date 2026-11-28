@@ -1,4 +1,4 @@
-import { asc, eq, inArray, max, sql, sum } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
 import {
 	clock,
 	earnedTokens,
@@ -33,11 +33,12 @@ export function getAllocations(userId: string) {
 /**
  * Mock payments: makes sure there is one donation row per NGO for every donation month
  * that has started (by the user's virtual clock), using the current allocation.
- * Stripe donors (with a Stripe customer) are skipped: their rows come from paid invoices.
+ * Stripe donors get their rows from paid invoices, plus simulated ones for skipped-ahead months.
  */
 export async function syncDonations(user: User) {
 	const c = userClock(user);
-	if (!c || user.monthlyAmount <= 0 || user.stripeCustomerId) return;
+	if (!c || user.monthlyAmount <= 0) return;
+	if (user.stripeCustomerId && user.timeOffsetDays <= 0) return;
 	const [{ last }] = await db
 		.select({ last: max(schema.donation.monthIndex) })
 		.from(schema.donation)
@@ -95,6 +96,23 @@ export async function monthsPerNgo(userId: string) {
 		.where(eq(schema.donation.userId, userId))
 		.groupBy(schema.donation.ngoId);
 	return new Map(rows.map((r) => [r.ngoId, r]));
+}
+
+/** News posts from the donor's current and past NGOs since they last opened the impact page. */
+export async function unreadNewsCount(user: User): Promise<number> {
+	const [allocs, months] = await Promise.all([getAllocations(user.id), monthsPerNgo(user.id)]);
+	const ngoIds = [...new Set([...allocs.map((a) => a.ngoId), ...months.keys()])];
+	if (!ngoIds.length) return 0;
+	const [{ n }] = await db
+		.select({ n: count() })
+		.from(schema.newsPost)
+		.where(
+			and(
+				inArray(schema.newsPost.ngoId, ngoIds),
+				gt(schema.newsPost.createdAt, user.newsSeenAt ?? new Date(0))
+			)
+		);
+	return n;
 }
 
 /** Room contents: placed items keyed by slot. */

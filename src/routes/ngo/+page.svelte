@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const euro = (cents: number) =>
 		new Intl.NumberFormat('en-IE', {
 			style: 'currency',
@@ -47,6 +48,59 @@
 			</li>
 		{/each}
 	</ul>
+</section>
+
+<section class="mt-4 card p-4">
+	<h2 class="text-xl">Impact unit</h2>
+	<p class="text-sm text-mocha">
+		Donors see their gift in your unit, e.g. “≈ 12 school meals”. Use a figure you publish yourself
+		and link to it.
+	</p>
+	<form
+		method="POST"
+		action="?/impact"
+		class="mt-3 flex flex-col gap-3"
+		use:enhance={() =>
+			async ({ update }) =>
+				update({ reset: false })}
+	>
+		<label class="flex flex-col gap-1.5 font-bold">
+			One unit costs (€)
+			<input
+				name="euros"
+				inputmode="decimal"
+				placeholder="e.g. 0.70"
+				value={data.ngo.impactCents ? data.ngo.impactCents / 100 : ''}
+			/>
+		</label>
+		<div class="grid grid-cols-2 gap-3">
+			<label class="flex flex-col gap-1.5 font-bold">
+				One unit
+				<input
+					name="one"
+					maxlength="80"
+					placeholder="school meal"
+					value={data.ngo.impactUnitOne ?? ''}
+				/>
+			</label>
+			<label class="flex flex-col gap-1.5 font-bold">
+				Plural
+				<input
+					name="many"
+					maxlength="80"
+					placeholder="school meals"
+					value={data.ngo.impactUnit ?? ''}
+				/>
+			</label>
+		</div>
+		<label class="flex flex-col gap-1.5 font-bold">
+			Source link
+			<input name="source" type="url" placeholder="https://…" value={data.ngo.impactSource ?? ''} />
+		</label>
+		{#if form?.impactError}<p class="font-bold text-clay" role="alert">{form.impactError}</p>{/if}
+		{#if form?.impactSaved}<p class="font-bold text-sage" role="status">Saved.</p>{/if}
+		<Button type="submit" variant="secondary">Save impact unit</Button>
+	</form>
 </section>
 
 <section class="mt-4 grid grid-cols-2 gap-3">

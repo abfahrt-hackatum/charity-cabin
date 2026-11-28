@@ -248,3 +248,13 @@ export function signupBonus(
 	if (user.signupBonus > 0 || user.subscriptionStart) return user.signupBonus;
 	return Math.max(0, Math.round(monthlyAmount));
 }
+
+/**
+ * Converts donated cents into an NGO's impact unit (e.g. 40 € per stem cell donor registered).
+ * `count` is the number of whole units, `progress` how far the next unit is funded (0..1).
+ */
+export function impactUnits(cents: number, centsPerUnit: number | null | undefined) {
+	if (!centsPerUnit || centsPerUnit <= 0) return null;
+	const units = Math.max(0, cents) / centsPerUnit;
+	return { count: Math.floor(units), progress: units - Math.floor(units) };
+}
