@@ -245,14 +245,9 @@
 			</p>
 		{/snippet}
 		{#snippet details()}
-			{#if selectedOwned}
-				<InfoLine icon="check">In your collection</InfoLine>
-			{:else if balance >= selected.price}
-				<InfoLine icon="disc">
-					It goes into My vinyls · you’ll have {glimmers(balance - selected.price)} left
-				</InfoLine>
-			{:else}
-				<InfoLine icon="disc">It goes into My vinyls, ready for your record player</InfoLine>
+			{#if !selectedOwned && balance >= selected.price}
+				<!-- same hint as in the shop -->
+				<InfoLine icon="sparkle">You’ll have {glimmers(balance - selected.price)} left</InfoLine>
 			{/if}
 			{#if error}<p class="mt-3 font-bold text-clay" role="alert">{error}</p>{/if}
 		{/snippet}
