@@ -10,6 +10,7 @@
 
 <svelte:head><title>Create your cabin · Charity Cabin</title></svelte:head>
 
+<img src="/cabin/hero.svg" alt="" class="mx-auto -mt-2 mb-6 w-56" />
 <h1 class="text-3xl">Build your cabin</h1>
 <p class="mt-1 mb-6 text-mocha">
 	Give a little every month, collect glimmers every day and make your cabin cozy.

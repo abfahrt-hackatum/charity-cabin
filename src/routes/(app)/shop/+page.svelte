@@ -13,7 +13,8 @@
 
 	let { data }: PageProps = $props();
 	type Offer = (typeof data.offers)[number];
-	const balance = $derived(data.wallet.balance);
+	// uncollected glimmers count too: buying collects them first
+	const balance = $derived(data.wallet.spendable);
 </script>
 
 <svelte:head><title>Shop · Charity Cabin</title></svelte:head>
@@ -25,6 +26,12 @@
 	<p class="mt-2 text-mocha">
 		Today’s picks for Mochi’s cabin. When you buy one, a new item takes its place.
 	</p>
+	{#if data.wallet.claimable > 0}
+		<p class="mt-2 flex items-center gap-2 text-sm font-bold text-mocha">
+			<Glimmer size={16} />
+			Includes {data.wallet.claimable} new glimmers, collected when you buy.
+		</p>
+	{/if}
 
 	{#if data.offers.length === 0}
 		<div class="mt-16 flex flex-col items-center gap-3 text-center">

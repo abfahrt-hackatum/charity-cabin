@@ -1,9 +1,9 @@
 import { pickOffers } from '#lib/domain.js';
-import { getCatalog } from '#lib/server/account.js';
+import { getCatalog, getWallet } from '#lib/server/account.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const catalog = await getCatalog(locals.user!);
+	const [catalog, wallet] = await Promise.all([getCatalog(locals.user!), getWallet(locals.user!)]);
 	// NGO-exclusive loyalty items: unlocked and not yet bought first, then the closest goals
 	const rewards = catalog
 		.filter((i) => i.loyalty)
@@ -25,5 +25,5 @@ export const load: PageServerLoad = async ({ locals }) => {
 				a.loyalty.remaining - b.loyalty.remaining ||
 				a.name.localeCompare(b.name)
 		);
-	return { offers: pickOffers(catalog, locals.user!.id), rewards };
+	return { offers: pickOffers(catalog, locals.user!.id, undefined, wallet.spendable), rewards };
 };

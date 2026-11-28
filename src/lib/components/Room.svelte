@@ -20,7 +20,8 @@
 		outline,
 		faded = [],
 		onselect,
-		selected = null
+		selected = null,
+		budget
 	}: {
 		/** Item layers to draw (any order; sorted by z). */
 		layers: Layer[];
@@ -36,10 +37,26 @@
 		onselect?: (id: string | null) => void;
 		/** Item whose sheet is open (for aria-expanded on its badge). */
 		selected?: string | null;
+		/** Glimmers the user can spend: badges only show for upgrades they can afford. */
+		budget?: number;
 	} = $props();
 
-	/** Items whose next upgrade is ready get an "arrow up" badge. */
-	const upgradable = $derived(layers.filter((l) => l.upgrade?.next?.ready));
+	/** Items whose next upgrade is ready (and affordable) get an upgrade badge. */
+	const upgradable = $derived(
+		layers.filter(
+			(l) => l.upgrade?.next?.ready && (budget == null || l.upgrade.next.cost <= budget)
+		)
+	);
+
+	/** Badge spot: the centre of the item, or below Mochi when Mochi stands on that spot. */
+	function badgeAt(b: Box) {
+		const x = b.x + b.w / 2;
+		const y = b.y + b.h / 2;
+		const m = MASCOT_BOX;
+		const covered = x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h;
+		const below = b.y + b.h - (m.y + m.h);
+		return { x, y: covered && below > 0 ? m.y + m.h + below / 2 : y };
+	}
 
 	// --- tap → item: topmost layer whose box contains the point and whose pixel there is opaque ---
 	const imgs: Record<string, HTMLImageElement> = $state({});
@@ -102,8 +119,8 @@
 			<button
 				type="button"
 				class="upgrade-badge absolute"
-				style:left="{((l.box.x + l.box.w / 2) / CANVAS) * 100}%"
-				style:top="{((l.box.y + l.box.h / 2) / CANVAS) * 100}%"
+				style:left="{(badgeAt(l.box).x / CANVAS) * 100}%"
+				style:top="{(badgeAt(l.box).y / CANVAS) * 100}%"
 				aria-label="Upgrade {l.name} to level {l.upgrade?.next?.level}"
 				title="Upgrade ready"
 				aria-expanded={selected === l.id}

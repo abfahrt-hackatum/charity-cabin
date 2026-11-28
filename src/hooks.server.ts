@@ -18,7 +18,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (user?.role === 'donor' && user.subscriptionStart && !path.startsWith('/cabin/'))
 		await syncDonations(user);
 	if (!PUBLIC.some((p) => path === p || path.startsWith(p))) {
-		if (!user) redirect(303, `/login?next=${encodeURIComponent(path)}`);
+		// first-time visitors start by building a cabin; deep links ask to log in
+		if (!user)
+			redirect(303, path === '/' ? '/register' : `/login?next=${encodeURIComponent(path)}`);
 		if (user.role === 'ngo' && !path.startsWith('/ngo') && path !== '/logout')
 			redirect(303, '/ngo');
 		if (user.role === 'donor') {

@@ -4,13 +4,14 @@
 	import NgoLogo from '#lib/components/NgoLogo.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import SplitSliders from '#lib/components/SplitSliders.svelte';
-	import { normalisePercents } from '#lib/domain.js';
+	import Glimmer from '#lib/components/Glimmer.svelte';
+	import { MIN_WELCOME_GIFT, normalisePercents } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const STEPS = ['Causes', 'Organisations', 'Split', 'Monthly amount'];
-	const PRESETS = [5, 10, 20, 50];
+	const PRESETS = [10, 20, 50, 150];
 	const MATCHES = 4;
 	/** Soft background behind each cause icon. */
 	const TINTS: Record<string, string> = {
@@ -45,6 +46,11 @@
 		})
 	);
 	const monthly = $derived(custom ? Math.max(0, Math.round(Number(custom)) || 0) : amount);
+	/** Other NGOs for the chosen causes that can be added to the four matches. */
+	const more = $derived(
+		data.ngos.filter((n) => causes.includes(n.categoryId) && !matches.includes(n.id))
+	);
+	let showMore = $state(false);
 	const causeNames = $derived(
 		data.categories.filter((c) => causes.includes(c.id)).map((c) => c.name)
 	);
@@ -68,6 +74,7 @@
 	function findNgos() {
 		matches = suggest(causes);
 		kept = [...matches];
+		showMore = false;
 		step = 1;
 	}
 
@@ -160,7 +167,7 @@
 			{/each}
 		</div>
 	{:else if step === 1}
-		<h1 class="text-3xl">Your four matches</h1>
+		<h1 class="text-3xl">Your {matches.length === MATCHES ? 'four ' : ''}matches</h1>
 		<p class="mt-2 mb-6 text-mocha">
 			{#if causeNames.length}Based on {listNames(causeNames)}.{/if}
 			Keep the ones you want to support.
@@ -203,6 +210,43 @@
 				{/if}
 			{/each}
 		</div>
+		{#if more.length}
+			{#if showMore}
+				<h2 class="mt-8 mb-3 text-xl">More for your causes</h2>
+				<ul class="flex flex-col gap-2">
+					{#each more as ngo (ngo.id)}
+						<li>
+							<button
+								type="button"
+								class="flex w-full items-center gap-3 rounded-[18px] border-2 border-line bg-card p-3 text-left"
+								onclick={() => {
+									matches = [...matches, ngo.id];
+									kept = [...kept, ngo.id];
+								}}
+							>
+								{@render logo(ngo.id)}
+								<span class="min-w-0 flex-1">
+									<span class="block font-heading leading-tight font-semibold">
+										{ngo.shortName}
+									</span>
+									<span class="block truncate text-sm text-mocha">{ngo.tagline}</span>
+								</span>
+								<span class="sr-only">Add</span>
+								<Icon name="plus" size={20} class="shrink-0 text-clay" />
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<button
+					type="button"
+					class="mx-auto mt-5 flex items-center gap-1.5 font-bold text-clay"
+					onclick={() => (showMore = true)}
+				>
+					<Icon name="plus" size={18} /> Show {more.length} more for your causes
+				</button>
+			{/if}
+		{/if}
 	{:else if step === 2}
 		<h1 class="text-3xl">Share your 100%</h1>
 		<p class="mt-2 mb-6 text-mocha">
@@ -252,7 +296,7 @@
 				min="1"
 				max="1000"
 				inputmode="numeric"
-				placeholder="0"
+				placeholder="–"
 				bind:value={custom}
 				class="w-20 border-0! bg-transparent! text-right font-heading text-lg font-semibold focus:ring-0"
 			/>
@@ -294,9 +338,17 @@
 		{:else if step === 2}
 			<Button block onclick={() => (step = 3)}>Continue</Button>
 		{:else}
-			<p class="mb-3 text-center text-sm text-mocha">
-				Welcome gift: {monthly} glimmers right away, then {monthly} glimmers a month ·
-				{data.payments.enabled ? 'secure payment with Stripe' : 'demo, no real payment'}
+			<div class="mb-3 flex items-center gap-3 rounded-2xl bg-tile px-4 py-3">
+				<Glimmer size={32} animated />
+				<p class="text-sm leading-snug">
+					<span class="font-bold">
+						Welcome gift: {Math.max(MIN_WELCOME_GIFT, monthly)} glimmers
+					</span>
+					right away to decorate your cabin, then {monthly} glimmers every month.
+				</p>
+			</div>
+			<p class="mb-3 text-center text-xs text-mocha">
+				{data.payments.enabled ? 'Secure payment with Stripe' : 'Demo, no real payment'}
 			</p>
 			<form
 				method="POST"

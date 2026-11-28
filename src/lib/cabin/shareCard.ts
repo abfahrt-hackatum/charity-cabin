@@ -237,35 +237,63 @@ export async function renderShareCard(
 	ctx.fillStyle = '#FFFFFF';
 	ctx.fillText(sinceText, CARD_W / 2, y + 2);
 
-	// NGO chips (up to 3)
-	const chips = stats.ngos.slice(0, 3);
-	if (chips.length) {
+	// NGO chips: wrap onto up to two centred rows; what doesn't fit becomes a "+N more" chip
+	if (stats.ngos.length) {
 		y += 140;
 		ctx.font = BODY(32, 800);
-		const widths = chips.map((n) => ctx.measureText(n.name).width + 90);
 		const gap = 20;
-		let total = widths.reduce((a, b) => a + b, 0) + gap * (chips.length - 1);
-		// drop chips that don't fit on one line
-		while (total > CARD_W - 120 && chips.length > 1) {
-			total -= widths.pop()! + gap;
-			chips.pop();
+		const maxW = CARD_W - 120;
+		type Chip = { name: string; color: string | null; w: number };
+		const chipOf = (name: string, color: string | null): Chip => ({
+			name,
+			color,
+			w: ctx.measureText(name).width + (color ? 90 : 60)
+		});
+		const rows: Chip[][] = [[]];
+		const rowW = (r: Chip[]) => r.reduce((a, c) => a + c.w, 0) + gap * Math.max(0, r.length - 1);
+		let shown = 0;
+		for (const n of stats.ngos) {
+			const chip = chipOf(n.name, n.color);
+			const row = rows[rows.length - 1];
+			if (row.length && rowW(row) + gap + chip.w > maxW) {
+				if (rows.length === 2) break;
+				rows.push([]);
+			}
+			rows[rows.length - 1].push(chip);
+			shown++;
 		}
-		let x = (CARD_W - total) / 2;
+		const rest = stats.ngos.length - shown;
+		if (rest > 0) {
+			const last = rows[rows.length - 1];
+			const more = (k: number) => chipOf(`+${k} more`, null);
+			let k = rest;
+			while (last.length > 1 && rowW(last) + gap + more(k).w > maxW) {
+				last.pop();
+				k++;
+			}
+			last.push(more(k));
+		}
 		ctx.textAlign = 'left';
-		chips.forEach((n, i) => {
-			ctx.fillStyle = C.card;
-			roundRect(ctx, x, y - 36, widths[i], 72, 36);
-			ctx.fill();
-			ctx.lineWidth = 3;
-			ctx.strokeStyle = C.line;
-			ctx.stroke();
-			ctx.fillStyle = n.color;
-			ctx.beginPath();
-			ctx.arc(x + 38, y, 12, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.fillStyle = C.cocoa;
-			ctx.fillText(n.name, x + 62, y + 1);
-			x += widths[i] + gap;
+		rows.forEach((row, r) => {
+			let x = (CARD_W - rowW(row)) / 2;
+			const cy = y + r * 92;
+			for (const c of row) {
+				ctx.fillStyle = C.card;
+				roundRect(ctx, x, cy - 36, c.w, 72, 36);
+				ctx.fill();
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = C.line;
+				ctx.stroke();
+				if (c.color) {
+					ctx.fillStyle = c.color;
+					ctx.beginPath();
+					ctx.arc(x + 38, cy, 12, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				ctx.fillStyle = c.color ? C.cocoa : C.mocha;
+				ctx.fillText(c.name, x + (c.color ? 62 : 30), cy + 1);
+				x += c.w + gap;
+			}
 		});
 	}
 

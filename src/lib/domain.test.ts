@@ -9,6 +9,7 @@ import {
 	pickOffers,
 	displayProgress,
 	signupBonus,
+	MIN_WELCOME_GIFT,
 	maxLevel,
 	upgradeCost,
 	upgradeState,
@@ -75,7 +76,8 @@ describe('wallet', () => {
 	it('separates claimable and balance', () => {
 		expect(wallet({ earned: 50, collected: 30, spent: 10 })).toEqual({
 			claimable: 20,
-			balance: 20
+			balance: 20,
+			spendable: 40
 		});
 	});
 });
@@ -127,6 +129,13 @@ describe('pickOffers', () => {
 		expect(after).toHaveLength(5);
 		for (const o of before.filter((o) => o !== bought)) expect(after).toContainEqual(o);
 		expect(after).not.toContainEqual(bought);
+	});
+	it('swaps in an affordable item when none of the offers is', () => {
+		const priced = items.map((i, n) => ({ ...i, price: n === 11 ? 10 : 30 }));
+		const offers = pickOffers(priced, 'user-a', 5, 12);
+		expect(offers).toHaveLength(5);
+		expect(offers.some((o) => o.id === 'item-11')).toBe(true);
+		expect(pickOffers(priced, 'user-a', 5, 100)).toEqual(pickOffers(priced, 'user-a'));
 	});
 	it('differs between users', () => {
 		const a = pickOffers(items, 'user-a').map((o) => o.id);
@@ -214,6 +223,9 @@ describe('displayProgress', () => {
 describe('signupBonus', () => {
 	it('gives the first monthly amount when giving starts', () => {
 		expect(signupBonus({ subscriptionStart: null, signupBonus: 0 }, 20)).toBe(20);
+	});
+	it('is never smaller than the minimum welcome gift', () => {
+		expect(signupBonus({ subscriptionStart: null, signupBonus: 0 }, 5)).toBe(MIN_WELCOME_GIFT);
 	});
 	it('is granted only once', () => {
 		expect(signupBonus({ subscriptionStart: null, signupBonus: 20 }, 50)).toBe(20);

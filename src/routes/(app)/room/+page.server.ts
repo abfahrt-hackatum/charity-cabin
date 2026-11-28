@@ -1,8 +1,14 @@
 import { error, fail } from '@sveltejs/kit';
 import { and, eq, sql } from 'drizzle-orm';
 import { glimmers, virtualNow } from '#lib/domain.js';
-import { getRoomLayers, getWallet, unreadNewsCount } from '#lib/server/account.js';
+import {
+	getRoomLayers,
+	getWallet,
+	unreadNewsCount,
+	walletForSpending
+} from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
+import { paymentConfig } from '#lib/server/payments.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -10,7 +16,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		getRoomLayers(locals.user!),
 		unreadNewsCount(locals.user!)
 	]);
-	return { layers, unreadNews };
+	// demo/staging: time controls right in the room (for the pitch)
+	return { layers, unreadNews, demo: paymentConfig().skippable };
 };
 
 export const actions = {
@@ -34,7 +41,7 @@ export const actions = {
 		if (!layer || !next) return fail(400, { upgradeError: 'This item can’t be upgraded.' });
 		if (!next.ready)
 			return fail(400, { upgradeError: `Still building – ready in ${next.daysLeft} days.` });
-		const { balance } = await getWallet(user);
+		const { balance } = await walletForSpending(user, next.cost);
 		if (balance < next.cost)
 			return fail(400, { upgradeError: `You need ${glimmers(next.cost - balance)} more.` });
 		// the level condition makes a double submit a no-op

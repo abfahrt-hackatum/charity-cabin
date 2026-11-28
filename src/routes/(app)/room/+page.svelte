@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import type { SubmitFunction } from '$app/forms';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -27,7 +28,8 @@
 	let upgrading = $state(false);
 	let upgradeError = $state<string | null>(null);
 	const selected = $derived(data.layers.find((l) => l.id === selectedId) ?? null);
-	const balance = $derived(data.wallet.balance);
+	// uncollected glimmers count too: upgrading collects them first
+	const balance = $derived(data.wallet.spendable);
 
 	function select(id: string | null) {
 		selectedId = id;
@@ -98,6 +100,27 @@
 		return () => clearTimeout(toastTimer);
 	});
 
+	/** Demo time machine (same action as in Settings): skip ahead and say what happened. */
+	let skipping = $state(false);
+	const skipAhead: SubmitFunction = () => {
+		skipping = true;
+		// the action lives on /settings: refresh this page's data instead of following it there
+		return async ({ result }) => {
+			await invalidateAll();
+			skipping = false;
+			if (result.type !== 'success') return;
+			const days = Number(result.data?.skipped ?? 0);
+			const unlocked = (result.data?.unlocked ?? []) as { name: string; ngoName: string }[];
+			const head = `Skipped ${days === 30 ? 'a month' : days === 1 ? 'a day' : `${days} days`}`;
+			showToast(
+				unlocked.length
+					? `${head} · ${unlocked[0].ngoName} exclusive unlocked: ${unlocked[0].name}! Find it in the shop.`
+					: `${head} · new glimmers are waiting`,
+				unlocked.length ? 6000 : 3500
+			);
+		};
+	};
+
 	const actions: { href: string; label: string; icon: IconName }[] = [
 		{ href: resolve('/(app)/shop'), label: 'Shop', icon: 'bag' },
 		{ href: resolve('/(app)/impact'), label: 'Impact', icon: 'heart' },
@@ -109,7 +132,14 @@
 <svelte:head><title>Your cabin · Charity Cabin</title></svelte:head>
 
 <main class="relative h-dvh overflow-hidden">
-	<Room layers={data.layers} zoomable {highlight} onselect={toggle} selected={selectedId} />
+	<Room
+		layers={data.layers}
+		zoomable
+		{highlight}
+		onselect={toggle}
+		selected={selectedId}
+		budget={balance}
+	/>
 
 	<header
 		class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]"
@@ -118,6 +148,33 @@
 			<img src="/cabin/logo.svg" alt="" class="h-7 w-7" />
 			<h1 class="text-xl">Charity Cabin</h1>
 		</div>
+		{#if data.demo}
+			<form
+				method="POST"
+				action="/settings?/time"
+				use:enhance={skipAhead}
+				class="pointer-events-auto absolute top-[calc(max(1rem,env(safe-area-inset-top))+3.25rem)] left-4 flex items-center gap-1 rounded-full border-2 border-dashed border-caramel bg-cream/85 p-1 backdrop-blur"
+				aria-label="Demo time machine"
+			>
+				<Icon name="forward" size={16} class="mx-1.5 text-mocha" />
+				<button
+					name="days"
+					value="1"
+					class="rounded-full px-2.5 py-1 text-xs font-bold text-cocoa hover:bg-tile disabled:opacity-50"
+					disabled={skipping}
+				>
+					+1 day
+				</button>
+				<button
+					name="days"
+					value="30"
+					class="rounded-full px-2.5 py-1 text-xs font-bold text-cocoa hover:bg-tile disabled:opacity-50"
+					disabled={skipping}
+				>
+					+1 month
+				</button>
+			</form>
+		{/if}
 		<div class="pointer-events-auto">
 			<GlimmerPill amount={data.wallet.balance} animated delay={FLIGHT_MS - 150} bind:ref={pill} />
 		</div>
@@ -125,7 +182,7 @@
 
 	{#if !selected}
 		<nav
-			class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+			class="absolute right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-2"
 			aria-label="Main"
 		>
 			{#each actions as a (a.href)}
@@ -133,19 +190,28 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
 				<a
 					href={a.href}
-					class="relative grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition active:translate-y-[2px] active:shadow-none"
+					class="group flex flex-col items-center gap-1"
 					aria-label={badge ? `${a.label} (${badge} new)` : a.label}
-					title={a.label}
 				>
-					<Icon name={a.icon} size={24} />
-					{#if badge}
-						<span
-							class="absolute -top-1 -right-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-card bg-clay px-1 text-xs font-bold text-white"
-							aria-hidden="true"
-						>
-							{badge > 9 ? '9+' : badge}
-						</span>
-					{/if}
+					<span
+						class="relative grid h-14 w-14 place-items-center rounded-full border-2 border-line bg-card text-cocoa shadow-[0_2px_0_0_var(--color-line),0_4px_10px_-6px_rgb(154_74_46/0.3)] transition group-active:translate-y-[2px] group-active:shadow-none"
+					>
+						<Icon name={a.icon} size={24} />
+						{#if badge}
+							<span
+								class="absolute -top-1 -right-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-card bg-clay px-1 text-xs font-bold text-white"
+								aria-hidden="true"
+							>
+								{badge > 9 ? '9+' : badge}
+							</span>
+						{/if}
+					</span>
+					<span
+						class="rounded-full bg-cream/85 px-2 text-xs font-bold text-cocoa backdrop-blur"
+						aria-hidden="true"
+					>
+						{a.label}
+					</span>
 				</a>
 			{/each}
 		</nav>

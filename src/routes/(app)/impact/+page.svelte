@@ -174,7 +174,9 @@
 						<p class="font-heading text-2xl leading-tight font-semibold">
 							≈ {num(team)} <span class="text-lg">{unitLabel(team, ngo.unit)}</span>
 						</p>
-						<p class="text-sm text-mocha">funded by you and {plural(others, 'other supporter')}</p>
+						<p class="text-sm text-mocha">
+							funded together by you and {plural(others, 'other supporter')}
+						</p>
 					{:else}
 						<p class="font-heading text-lg leading-tight font-semibold">
 							Your first {ngo.unit.one} is on its way
@@ -191,9 +193,8 @@
 					{/if}
 					<p class="mt-1.5 flex justify-between gap-3 text-xs text-mocha">
 						<span>
-							{#if !past}{Math.round(ngo.impact.progress * 100)}% of your {mine > 0
-									? 'next'
-									: 'first'} one funded{/if}
+							{#if !past}Your {mine > 0 ? 'next' : 'first'}
+								{ngo.unit.one}: {Math.round(ngo.impact.progress * 100)}% funded{/if}
 						</span>
 						{#if ngo.unit.source}
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->

@@ -9,14 +9,15 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import { itemBox } from '#lib/cabin/canvas.js';
-	import { glimmers } from '#lib/domain.js';
+	import { glimmers, tokensPerDay } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
 
 	const item = $derived(data.item);
-	const balance = $derived(data.wallet.balance);
+	// uncollected glimmers count too: buying collects them first
+	const balance = $derived(data.wallet.spendable);
 	const box = $derived(itemBox(item));
 	const layers = $derived([
 		...data.layers.filter((l) => l.id !== item.id),
@@ -24,6 +25,17 @@
 	]);
 	const locked = $derived(!!item.loyalty && !item.loyalty.unlocked);
 	const tooPricey = $derived(!item.owned && balance < item.price);
+	/** Days of giving until the user can afford the item at their monthly amount. */
+	const daysToAfford = $derived.by(() => {
+		const perDay = tokensPerDay(data.user.monthlyAmount);
+		return perDay > 0 ? Math.ceil((item.price - balance) / perDay) : null;
+	});
+	const wait = (days: number) =>
+		days <= 1
+			? 'tomorrow'
+			: days < 45
+				? `in about ${days} days`
+				: `in about ${Math.round(days / 30)} months`;
 </script>
 
 <svelte:head><title>{item.name} · Shop · Charity Cabin</title></svelte:head>
@@ -33,7 +45,8 @@
 		<PageHeader title="Preview" back={resolve('/(app)/shop')} backLabel="Back to the shop" />
 	</div>
 
-	<div class="mt-3 px-1">
+	<!-- the room fills the space above the sheet -->
+	<div class="flex flex-1 items-center px-1 py-3">
 		<Room {layers} outline={item.owned ? null : box} />
 	</div>
 
@@ -53,11 +66,14 @@
 					months={item.loyalty.months}
 				/>
 			{/if}
-			{#if !item.owned}
-				<InfoLine icon="pin">
-					It has its own spot in your cabin{#if balance >= item.price && !locked}
-						&nbsp;· you’ll have {glimmers(balance - item.price)} left{/if}
-				</InfoLine>
+			{#if !item.owned && !locked && item.available}
+				{#if balance >= item.price}
+					<InfoLine icon="sparkle">You’ll have {glimmers(balance - item.price)} left</InfoLine>
+				{:else if daysToAfford}
+					<InfoLine icon="clock">
+						At your monthly gift you can buy it {wait(daysToAfford)}
+					</InfoLine>
+				{/if}
 			{/if}
 			{#if form?.error}<p class="mt-3 font-bold text-clay" role="alert">{form.error}</p>{/if}
 		{/snippet}

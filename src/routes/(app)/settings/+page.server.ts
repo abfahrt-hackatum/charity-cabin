@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { normalisePercents } from '#lib/domain.js';
-import { getAllocations } from '#lib/server/account.js';
+import { getAllocations, getCatalog, syncDonations } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import {
 	CHECKOUT_ORIGIN,
@@ -133,10 +133,19 @@ export const actions = {
 		if (!user) error(401);
 		const days = Number((await request.formData()).get('days'));
 		if (![1, 7, 30].includes(days)) return fail(400, { error: 'Invalid step.' });
+		const unlockedBefore = new Set(
+			(await getCatalog(user)).filter((i) => i.loyalty?.unlocked).map((i) => i.id)
+		);
+		const later = { ...user, timeOffsetDays: user.timeOffsetDays + days };
 		await db
 			.update(schema.user)
-			.set({ timeOffsetDays: user.timeOffsetDays + days })
+			.set({ timeOffsetDays: later.timeOffsetDays })
 			.where(eq(schema.user.id, user.id));
-		return { skipped: days };
+		// record the donation months that started, so loyalty rewards can unlock right away
+		if (later.subscriptionStart) await syncDonations(later);
+		const unlocked = (await getCatalog(later))
+			.filter((i) => i.loyalty?.unlocked && !i.owned && !unlockedBefore.has(i.id))
+			.map((i) => ({ id: i.id, name: i.name, ngoName: i.loyalty!.ngoName }));
+		return { skipped: days, unlocked };
 	}
 } satisfies Actions;

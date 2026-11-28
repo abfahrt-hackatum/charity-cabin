@@ -73,8 +73,10 @@ export function wallet({ earned, collected, spent }: Wallet) {
 	return {
 		/** Ready to collect via the daily reward button. */
 		claimable: Math.max(0, earned - collected),
-		/** Spendable tokens. */
-		balance: Math.max(0, collected - spent)
+		/** Collected tokens not spent yet (the balance pill). */
+		balance: Math.max(0, collected - spent),
+		/** What can be spent right now: the balance plus anything waiting to be collected. */
+		spendable: Math.max(0, earned - spent)
 	};
 }
 
@@ -145,18 +147,24 @@ export function hash(str: string): number {
  * The shop shows OFFER_COUNT items at a time: available items (not owned, unlocked), unlocked
  * NGO exclusives first, then a stable per-user order. Buying an item removes it, so the next
  * item in the same order moves up and the other offers stay.
+ * With a `budget` (glimmers the user can spend), at least one offer is affordable whenever any
+ * available item is: otherwise the last slot goes to the next affordable item in the same order.
  */
-export function pickOffers<T extends { id: string; available: boolean; loyalty: unknown }>(
-	items: T[],
-	userId: string,
-	count = OFFER_COUNT
-): T[] {
-	return items
+export function pickOffers<
+	T extends { id: string; available: boolean; loyalty: unknown; price?: number }
+>(items: T[], userId: string, count = OFFER_COUNT, budget?: number): T[] {
+	const order = items
 		.filter((i) => i.available)
 		.map((i) => ({ i, exclusive: i.loyalty ? 0 : 1, h: hash(userId + ':' + i.id) }))
 		.sort((a, b) => a.exclusive - b.exclusive || a.h - b.h || a.i.id.localeCompare(b.i.id))
-		.slice(0, count)
 		.map((x) => x.i);
+	const offers = order.slice(0, count);
+	const affordable = (i: T) => (i.price ?? Infinity) <= budget!;
+	if (budget != null && offers.length && !offers.some(affordable)) {
+		const cheap = order.slice(count).find(affordable);
+		if (cheap) offers[offers.length - 1] = cheap;
+	}
+	return offers;
 }
 
 /** UI name of the in-app currency (internally "tokens"): "1 glimmer", "12 glimmers". */
@@ -237,16 +245,20 @@ export function displayProgress(progress: number, base = 0.06, almost = 0.97): n
 
 // ---- Signup bonus ----
 
+/** The welcome gift is never smaller than this, so it always buys a first item. */
+export const MIN_WELCOME_GIFT = 15;
+
 /**
  * Welcome gift when giving starts for the first time: as many glimmers as the first monthly
- * amount, on top of the monthly payouts (it does not replace them). Never granted twice.
+ * amount (at least MIN_WELCOME_GIFT), on top of the monthly payouts (it does not replace them).
+ * Never granted twice.
  */
 export function signupBonus(
 	user: { subscriptionStart: unknown; signupBonus: number },
 	monthlyAmount: number
 ): number {
 	if (user.signupBonus > 0 || user.subscriptionStart) return user.signupBonus;
-	return Math.max(0, Math.round(monthlyAmount));
+	return Math.max(MIN_WELCOME_GIFT, Math.round(monthlyAmount));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { getCatalog, getRoomLayers, getWallet } from '#lib/server/account.js';
+import { getCatalog, getRoomLayers, walletForSpending } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { glimmers, virtualNow } from '#lib/domain.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -21,7 +21,7 @@ export const actions = {
 		if (!item) error(404);
 		if (item.owned) return fail(400, { error: 'This is already in your cabin.' });
 		if (!item.available) return fail(400, { error: 'This item isn’t available yet.' });
-		const { balance } = await getWallet(user);
+		const { balance } = await walletForSpending(user, item.price);
 		if (balance < item.price)
 			return fail(400, { error: `You need ${glimmers(item.price - balance)} more.` });
 		await db

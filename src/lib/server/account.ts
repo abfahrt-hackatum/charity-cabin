@@ -1,6 +1,7 @@
-import { and, asc, count, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
 import {
 	clock,
+	DAY_MS,
 	earnedTokens,
 	loyaltyProgress,
 	maxLevel,
@@ -24,10 +25,14 @@ export function userClock(user: User): Clock | null {
 }
 
 export function getAllocations(userId: string) {
-	return db
-		.select({ ngoId: schema.allocation.ngoId, percent: schema.allocation.percent })
-		.from(schema.allocation)
-		.where(eq(schema.allocation.userId, userId));
+	return (
+		db
+			.select({ ngoId: schema.allocation.ngoId, percent: schema.allocation.percent })
+			.from(schema.allocation)
+			.where(eq(schema.allocation.userId, userId))
+			// biggest share first, everywhere the split is listed
+			.orderBy(desc(schema.allocation.percent), asc(schema.allocation.ngoId))
+	);
 }
 
 /**
@@ -84,6 +89,20 @@ export async function getWallet(user: User) {
 	return { earned, ...wallet({ earned, collected: user.tokensCollected, spent: spent ?? 0 }) };
 }
 
+/**
+ * Wallet for a purchase of `price`: when the balance is short but uncollected glimmers cover
+ * it, they are collected first, so the shop and upgrades can spend everything the user has.
+ */
+export async function walletForSpending(user: User, price: number) {
+	const w = await getWallet(user);
+	if (w.balance >= price || w.spendable < price || w.claimable <= 0) return w;
+	await db
+		.update(schema.user)
+		.set({ tokensCollected: w.earned })
+		.where(eq(schema.user.id, user.id));
+	return { ...w, balance: w.balance + w.claimable, claimable: 0 };
+}
+
 /** Months supported per NGO (number of monthly donations made to it). */
 export async function monthsPerNgo(userId: string) {
 	const rows = await db
@@ -98,6 +117,13 @@ export async function monthsPerNgo(userId: string) {
 	return new Map(rows.map((r) => [r.ngoId, r]));
 }
 
+/**
+ * News counts as new when it was posted after the last visit to the impact page; before the
+ * first visit, only the week before signing up counts (not the NGO's whole archive).
+ */
+export const newsSeenSince = (user: User) =>
+	user.newsSeenAt ?? new Date(user.createdAt.getTime() - 7 * DAY_MS);
+
 /** News posts from the donor's current and past NGOs since they last opened the impact page. */
 export async function unreadNewsCount(user: User): Promise<number> {
 	const [allocs, months] = await Promise.all([getAllocations(user.id), monthsPerNgo(user.id)]);
@@ -109,7 +135,7 @@ export async function unreadNewsCount(user: User): Promise<number> {
 		.where(
 			and(
 				inArray(schema.newsPost.ngoId, ngoIds),
-				gt(schema.newsPost.createdAt, user.newsSeenAt ?? new Date(0))
+				gt(schema.newsPost.createdAt, newsSeenSince(user))
 			)
 		);
 	return n;

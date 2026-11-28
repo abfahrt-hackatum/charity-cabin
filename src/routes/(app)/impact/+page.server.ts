@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, gt, inArray, sum } from 'drizzle-orm';
 import { DAY_MS, MONTH_DAYS, impactUnits, splitDonation } from '#lib/domain.js';
-import { getAllocations, monthsPerNgo, userClock } from '#lib/server/account.js';
+import { getAllocations, monthsPerNgo, newsSeenSince, userClock } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import type { PageServerLoad } from './$types';
 
@@ -120,7 +120,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}));
 
 	// news: flag posts published since the last visit, then mark everything as seen
-	const seenAt = user.newsSeenAt?.getTime() ?? 0;
+	const seenAt = newsSeenSince(user).getTime();
 	await db.update(schema.user).set({ newsSeenAt: new Date() }).where(eq(schema.user.id, user.id));
 	const newsNgoIds = new Set(news.map((n) => n.post.ngoId));
 
