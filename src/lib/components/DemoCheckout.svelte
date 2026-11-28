@@ -109,7 +109,7 @@
 	<div class="mt-5 flex flex-col items-center gap-2">
 		<Button block onclick={pay} disabled={stage !== 'ready'} aria-live="polite">
 			{#if stage === 'ready'}
-				Subscribe for {price} a month
+				Subscribe
 			{:else if stage === 'processing'}
 				<span class="spinner" aria-hidden="true"></span> Processing…
 			{:else}
