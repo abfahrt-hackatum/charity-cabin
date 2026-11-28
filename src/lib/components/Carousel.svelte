@@ -16,7 +16,11 @@
 	let scroller: HTMLDivElement;
 	let scrollLeft = $state(0);
 	let width = $state(0);
-	/** Card width as a fraction of the carousel width. */
+	/**
+	 * Card width as a fraction of the carousel width. Card width and side padding are set in px from
+	 * the measured width: a % width would resolve against the padded content box, and the cards
+	 * would no longer be `step` apart, so the active card would be computed one off.
+	 */
 	const CARD = 0.68;
 	const step = $derived(width * CARD);
 	const position = $derived(step ? scrollLeft / step : 0);
@@ -27,25 +31,28 @@
 		scroller.scrollTo({ left: index * step, behavior: reduce ? 'auto' : 'smooth' });
 	}
 
-	function style(i: number) {
-		const d = Math.min(1, Math.abs(i - position));
-		return `transform: scale(${1 - d * 0.14}); opacity: ${1 - d * 0.45}`;
-	}
+	/** 0 for the centered card, 1 for a card one step (or more) away. */
+	const distance = (i: number) => Math.min(1, Math.abs(i - position));
 </script>
 
+<!--
+	Scale/opacity use style: directives, never a whole `style` attribute: rewriting the attribute on
+	every scroll frame also resets the width, and Chrome then re-snaps to the previous card.
+-->
 <section aria-roledescription="carousel" aria-label={label} class="relative">
 	<div
 		bind:this={scroller}
 		bind:clientWidth={width}
 		onscroll={() => (scrollLeft = scroller.scrollLeft)}
 		class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain py-4"
-		style:padding-inline="{((1 - CARD) / 2) * 100}%"
+		style:padding-inline={width ? `${((1 - CARD) / 2) * width}px` : `${((1 - CARD) / 2) * 100}%`}
 	>
 		{#each items as item, i (item.id)}
 			<div
 				class="shrink-0 snap-center transition-transform duration-100 ease-out"
-				style:width="{CARD * 100}%"
-				style={style(i)}
+				style:width={width ? `${step}px` : '100%'}
+				style:transform="scale({1 - distance(i) * 0.14})"
+				style:opacity={1 - distance(i) * 0.45}
 				role="group"
 				aria-roledescription="slide"
 				aria-label="{i + 1} of {items.length}"
