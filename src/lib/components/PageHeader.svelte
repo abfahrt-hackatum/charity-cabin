@@ -14,7 +14,7 @@
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass resolved hrefs -->
 	<a
 		href={back}
-		class="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-line bg-card shadow-[0_3px_0_0_var(--color-line)] transition active:translate-y-[3px] active:shadow-none"
+		class="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-line bg-card shadow-[0_2px_0_0_var(--color-line)] transition active:translate-y-[2px] active:shadow-none"
 		aria-label={backLabel}
 	>
 		<Icon name="back" size={22} />
