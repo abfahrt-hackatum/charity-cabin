@@ -425,7 +425,7 @@
 						footer="Not just a game: you see what your giving does."
 					/>
 				{:else if current.id === 'end'}
-					<End host={data.host} />
+					<End />
 				{/if}
 			</div>
 		{/key}

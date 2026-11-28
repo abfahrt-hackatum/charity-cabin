@@ -11,6 +11,10 @@ picks up app changes automatically.
   `maxed` = every item bought and upgraded, 13 months in (first and last slide,
   `scripts/maxed-reset.sql`); `fresh` = just registered, goes through onboarding; `demo` =
   `demo@charitycabin.app`, 4 months in, half furnished (`scripts/demo-reset.sql`).
+- `QrCode.svelte`: the QR code on the last slide (dots, the logo in the middle). It leads to
+  `/try`, which gives every visitor their own guest cabin and signs them in, so the audience can
+  try the app on their phones without registering. The URL is `APP_URL` in `slides/End.svelte`.
+  Keep the finder squares sharp and dark: rounded or clay ones did not decode in testing.
 - `DonationChart.svelte`: the illustrative "earthquake spike" chart on the problem slide.
 - Server: `src/lib/server/pitch.ts`, `src/routes/pitch/{as,reset}`. Only where payments are
   skippable (demo/staging), otherwise the phone shows a note.

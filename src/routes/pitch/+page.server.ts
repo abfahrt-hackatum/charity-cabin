@@ -4,7 +4,7 @@ import { pitchEnabled } from '#lib/server/pitch.js';
 import type { PageServerLoad } from './$types';
 
 /** Live data for the slides, so they follow the app (NGOs, causes) without editing the deck. */
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async () => {
 	const [ngos, categories] = await Promise.all([
 		db
 			.select({
@@ -20,7 +20,6 @@ export const load: PageServerLoad = async ({ url }) => {
 	return {
 		ngos,
 		causeCount: categories.length,
-		demo: pitchEnabled(),
-		host: url.host
+		demo: pitchEnabled()
 	};
 };
