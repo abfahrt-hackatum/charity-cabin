@@ -46,7 +46,7 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
 
 ### Onboarding
 
-1. **Categories:** Users select causes they care about (e.g. environment, social, education).
+1. **Categories:** Users select causes they care about (climate, animals, education, health, food & hunger, oceans, inclusion, disaster relief).
 2. **NGO selection:** Four relevant NGOs are suggested. Users distribute their donations among them using sliders.
 3. **Monthly donation:** Users define their total monthly contribution.
 
@@ -113,6 +113,7 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).
 - **Shop:** carousel of 5 offers per user: available items (not owned, loyalty-unlocked, parent owned), unlocked NGO exclusives first, then a stable per-user order (`pickOffers` in `src/lib/domain.ts`); buying refills from the same order. Buy → `/room?placed=<id>` → glow + auto-zoom on the item + toast.
 - **Navigation:** room has floating Shop / Impact / Settings icons; sub-pages are fullscreen with a round back button top left (`PageHeader`).
-- **NGOs:** use **real, recognizable NGOs** from different categories (needed for the pitch). Names, descriptions and accent colors only — no logos or trademark art.
+- **NGOs:** use **real, recognizable NGOs**, at least one per cause (needed for the pitch). No political or religious organisations. Each NGO has a name, tagline, accent color and a square logo icon taken from its own website (`static/ngos/<id>.png|svg`, `ngo.logo_url`); the onboarding falls back to initials when there is no logo. Order within a cause via `ngo.sort` (the Amsterdam education NGOs come first).
+- **Onboarding:** four steps as in the onboarding mocks: causes grid (8 causes) → four matches to keep or drop → "Share your 100%" sliders that rebalance to 100 (`rebalance` in `src/lib/domain.ts`) → monthly amount → "Start donating".
 - **NGO backend:** NGO accounts manage their **news posts** and their own **exclusive loyalty assets** (name, description, price, required months, placement kind, layer order z, image uploads; the bounding box is measured from the uploaded layer in the browser).
 - **Assets are swappable image layers:** each item is a full-canvas transparent PNG/SVG layer (same canvas size as the room base) plus an optional thumbnail (otherwise the layer is cropped to the item's bounding box); the room stacks layers by z. Final art is generated separately and dropped in later; the PoC uses simple demo SVGs. Art never lives in code. See `static/cabin/README.md`.

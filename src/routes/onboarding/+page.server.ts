@@ -9,9 +9,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user?.subscriptionStart) redirect(303, '/room');
 	const [categories, ngos] = await Promise.all([
 		db.select().from(schema.category).orderBy(asc(schema.category.sort)),
-		db.select().from(schema.ngo).orderBy(asc(schema.ngo.name))
+		db.select().from(schema.ngo).orderBy(asc(schema.ngo.sort), asc(schema.ngo.name))
 	]);
-	return { categories, ngos, name: locals.user?.name ?? '' };
+	return { categories, ngos };
 };
 
 export const actions = {

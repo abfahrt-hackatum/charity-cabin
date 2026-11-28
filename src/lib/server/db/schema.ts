@@ -28,7 +28,10 @@ export const ngo = sqliteTable('ngo', {
 	tagline: text('tagline').notNull(),
 	description: text('description').notNull(),
 	website: text('website').notNull(),
-	color: text('color').notNull()
+	color: text('color').notNull(),
+	/** Logo (square icon) served from static/ngos/, shown in onboarding. */
+	logoUrl: text('logo_url'),
+	sort: integer('sort').notNull().default(0)
 });
 
 export const user = sqliteTable('user', {

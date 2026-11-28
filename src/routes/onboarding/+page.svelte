@@ -1,248 +1,332 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
-	import Coin from '#lib/components/Coin.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
-	import { normalisePercents, tokensPerDay } from '#lib/domain.js';
+	import SplitSliders from '#lib/components/SplitSliders.svelte';
+	import { normalisePercents } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	let step = $state(0);
-	let chosenCategories = $state<string[]>([]);
-	let amount = $state(20);
-	let customAmount = $state('');
-	let busy = $state(false);
-	/** Selected NGO ids with slider weights. */
-	let picks = $state<{ id: string; weight: number }[]>([]);
-
+	const STEPS = ['Causes', 'Organisations', 'Split', 'Monthly amount'];
 	const PRESETS = [5, 10, 20, 50];
+	const MATCHES = 4;
+	/** Soft background behind each cause icon. */
+	const TINTS: Record<string, string> = {
+		climate: '#E2EFE4',
+		animals: '#F8E4D8',
+		education: '#E4E8F8',
+		health: '#F9E0E3',
+		food: '#FBF0D0',
+		oceans: '#DCEEF4',
+		inclusion: '#ECE3F6',
+		disaster: '#F1E5D8'
+	};
 
-	function suggest(categories: string[]) {
-		const pool = categories.length ? categories : data.categories.map((c) => c.id);
-		const byCat = pool.map((c) => data.ngos.filter((n) => n.categoryId === c));
+	let step = $state(0);
+	let causes = $state<string[]>([]);
+	/** The suggested NGOs and which of them the user keeps. */
+	let matches = $state<string[]>([]);
+	let kept = $state<string[]>([]);
+	/** Integer shares (sum 100) of the kept NGOs, in the order of `chosen`. */
+	let shares = $state<number[]>([]);
+	let amount = $state(10);
+	let custom = $state('');
+	let busy = $state(false);
+
+	const ngoById = $derived(new Map(data.ngos.map((n) => [n.id, n])));
+	const categoryById = $derived(new Map(data.categories.map((c) => [c.id, c])));
+	const chosen = $derived(matches.filter((id) => kept.includes(id)));
+	const splitRows = $derived(
+		chosen.flatMap((id) => {
+			const n = ngoById.get(id);
+			return n ? [{ id, name: n.shortName, color: n.color }] : [];
+		})
+	);
+	const monthly = $derived(custom ? Math.max(0, Math.round(Number(custom)) || 0) : amount);
+	const causeNames = $derived(
+		data.categories.filter((c) => causes.includes(c.id)).map((c) => c.name)
+	);
+
+	/** Round-robin over the chosen causes (in their display order), then fill up with the rest. */
+	function suggest(ids: string[]) {
+		const lists = data.categories
+			.filter((c) => ids.includes(c.id))
+			.map((c) => data.ngos.filter((n) => n.categoryId === c.id));
 		const out: string[] = [];
-		for (let round = 0; out.length < 4 && round < 4; round++)
-			for (const list of byCat) if (list[round] && out.length < 4) out.push(list[round].id);
-		for (const n of data.ngos) if (out.length < 4 && !out.includes(n.id)) out.push(n.id);
+		for (let round = 0; out.length < MATCHES && lists.some((l) => l[round]); round++)
+			for (const list of lists) if (list[round] && out.length < MATCHES) out.push(list[round].id);
+		for (const n of data.ngos) if (out.length < MATCHES && !out.includes(n.id)) out.push(n.id);
 		return out;
 	}
 
-	function toggleCategory(id: string) {
-		chosenCategories = chosenCategories.includes(id)
-			? chosenCategories.filter((c) => c !== id)
-			: [...chosenCategories, id];
+	function toggle(list: string[], id: string) {
+		return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 	}
 
-	function goToNgos() {
-		picks = suggest(chosenCategories).map((id) => ({ id, weight: 50 }));
+	function findNgos() {
+		matches = suggest(causes);
+		kept = [...matches];
 		step = 1;
 	}
 
-	function swap(index: number, id: string) {
-		picks[index] = { id, weight: picks[index].weight };
+	function toSplit() {
+		shares = normalisePercents(chosen.map(() => 0));
+		step = 2;
 	}
 
-	const percents = $derived(normalisePercents(picks.map((p) => p.weight)));
-	const ngoById = $derived(new Map(data.ngos.map((n) => [n.id, n])));
-	const monthly = $derived(
-		customAmount ? Math.max(0, Math.round(Number(customAmount)) || 0) : amount
-	);
-	const steps = ['Causes', 'Organisations', 'Monthly gift'];
+	function initials(name: string) {
+		const words = name.replace(/^the\s+/i, '').split(/\s+/);
+		return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+	}
+
+	const euro = (v: number) =>
+		`€${v.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+	function listNames(names: string[]) {
+		return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+	}
 </script>
 
 <svelte:head><title>Set up your cabin · Charity Cabin</title></svelte:head>
 
-<main class="flex flex-1 flex-col px-6 pt-8 pb-8">
-	<div class="mb-6 flex items-center justify-between">
-		{#if step > 0}
+{#snippet logo(id: string)}
+	{@const ngo = ngoById.get(id)}
+	{#if ngo?.logoUrl}
+		<span
+			class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-line bg-white p-1.5"
+		>
+			<img src={ngo.logoUrl} alt="" class="h-full w-full object-contain" />
+		</span>
+	{:else if ngo}
+		<span
+			class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-heading text-lg font-semibold"
+			style:background="{ngo.color}22"
+			style:color={ngo.color}
+		>
+			{initials(ngo.shortName)}
+		</span>
+	{/if}
+{/snippet}
+
+<main class="flex flex-1 flex-col px-6 pt-6">
+	<header class="mb-7 flex items-center gap-4">
+		{#if step === 0}
+			<img src="/cabin/logo.svg" alt="Charity Cabin" class="h-9 w-9 shrink-0" />
+		{:else}
 			<button
 				type="button"
-				class="-ml-2 flex items-center gap-1 rounded-full px-2 py-1 font-bold text-mocha"
+				class="-ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-cocoa hover:bg-tile"
+				aria-label="Back"
 				onclick={() => step--}
 			>
-				<Icon name="back" size={18} /> Back
+				<Icon name="back" size={24} stroke={2.5} />
 			</button>
-		{:else}
-			<span></span>
 		{/if}
-		<ol class="flex gap-2" aria-label="Progress">
-			{#each steps as label, i (label)}
+		<ol class="flex flex-1 gap-2" aria-label="Progress">
+			{#each STEPS as label, i (label)}
 				<li
-					class={[
-						'h-2.5 rounded-full transition-all',
-						i === step ? 'w-7 bg-clay' : 'w-2.5 bg-caramel/50'
-					]}
+					class={['h-2.5 flex-1 rounded-full transition-colors', i <= step ? 'bg-clay' : 'bg-sand']}
 					aria-current={i === step ? 'step' : undefined}
 				>
 					<span class="sr-only">{label}</span>
 				</li>
 			{/each}
 		</ol>
-	</div>
+		<span class="font-heading font-semibold text-mocha tabular-nums">
+			{step + 1} / {STEPS.length}
+		</span>
+	</header>
 
 	{#if step === 0}
-		<h1 class="text-3xl">Hi {data.name}! What do you care about?</h1>
-		<p class="mt-2 mb-6 text-mocha">
-			Pick one or more causes. We’ll suggest organisations for you.
-		</p>
-		<div class="flex flex-col gap-3">
+		<h1 class="text-3xl">What do you care about?</h1>
+		<p class="mt-2 mb-6 text-mocha">Pick at least one cause. We’ll find four NGOs that match.</p>
+		<div class="grid grid-cols-2 gap-3">
 			{#each data.categories as c (c.id)}
-				{@const on = chosenCategories.includes(c.id)}
+				{@const on = causes.includes(c.id)}
 				<button
 					type="button"
 					class={[
-						'flex items-center gap-4 card p-4 text-left transition',
-						on && 'border-clay! bg-[#FBE7DD]'
+						'relative flex flex-col items-start gap-3 rounded-[18px] border-2 p-4 text-left transition',
+						on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
 					]}
 					aria-pressed={on}
-					onclick={() => toggleCategory(c.id)}
+					onclick={() => (causes = toggle(causes, c.id))}
 				>
 					<span
-						class={[
-							'grid h-11 w-11 shrink-0 place-items-center rounded-full',
-							on ? 'bg-clay text-white' : 'bg-tile text-mocha'
-						]}
+						class="grid h-11 w-11 place-items-center rounded-xl text-cocoa"
+						style:background={TINTS[c.id] ?? '#FBE9D4'}
 					>
 						<Icon name={c.icon as IconName} size={22} />
 					</span>
-					<span class="flex-1">
-						<span class="block font-heading text-lg font-semibold">{c.name}</span>
-						<span class="block text-sm text-mocha">{c.description}</span>
-					</span>
-					{#if on}<Icon name="check" class="text-clay" />{/if}
+					<span class="font-heading text-lg leading-tight font-semibold">{c.name}</span>
+					{#if on}
+						<span
+							class="absolute top-3 right-3 grid h-7 w-7 place-items-center rounded-full bg-clay text-white"
+						>
+							<Icon name="check" size={16} stroke={3} />
+						</span>
+					{/if}
 				</button>
 			{/each}
 		</div>
-		<div class="mt-auto pt-8">
-			<Button block onclick={goToNgos} disabled={!chosenCategories.length}>Continue</Button>
-		</div>
 	{:else if step === 1}
-		<h1 class="text-3xl">Your four organisations</h1>
-		<p class="mt-2 mb-6 text-mocha">Slide to decide how your monthly gift is shared.</p>
+		<h1 class="text-3xl">Your four matches</h1>
+		<p class="mt-2 mb-6 text-mocha">
+			{#if causeNames.length}Based on {listNames(causeNames)}.{/if}
+			Keep the ones you want to support.
+		</p>
 		<div class="flex flex-col gap-3">
-			{#each picks as pick, i (i)}
-				{@const ngo = ngoById.get(pick.id)}
+			{#each matches as id (id)}
+				{@const ngo = ngoById.get(id)}
+				{@const on = kept.includes(id)}
 				{#if ngo}
-					<div class="card p-4">
-						<div class="flex items-start gap-3">
-							<span class="mt-1 h-3.5 w-3.5 shrink-0 rounded-full" style:background={ngo.color}
-							></span>
-							<div class="min-w-0 flex-1">
-								<p class="font-heading text-lg leading-tight font-semibold">{ngo.shortName}</p>
-								<p class="text-sm text-mocha">{ngo.tagline}</p>
-							</div>
-							<span class="font-heading text-xl font-semibold tabular-nums">{percents[i]}%</span>
-						</div>
-						<input
-							type="range"
-							min="0"
-							max="100"
-							bind:value={pick.weight}
-							class="mt-3 w-full accent-clay"
-							aria-label="Share for {ngo.shortName}"
-						/>
-						<label class="mt-1 flex items-center gap-2 text-sm text-mocha">
-							<span>Swap for</span>
-							<select
-								class="flex-1 py-1 text-sm"
-								value={pick.id}
-								onchange={(e) => swap(i, e.currentTarget.value)}
+					<button
+						type="button"
+						class={[
+							'flex items-center gap-4 rounded-[18px] border-2 p-4 text-left transition',
+							on ? 'border-clay bg-card' : 'border-line bg-[#FBF1E4]'
+						]}
+						aria-pressed={on}
+						onclick={() => (kept = toggle(kept, id))}
+					>
+						{@render logo(id)}
+						<span class="min-w-0 flex-1">
+							<span class="block font-heading text-lg leading-tight font-semibold">
+								{ngo.shortName}
+							</span>
+							<span class="mt-1 block text-sm leading-snug text-mocha">{ngo.tagline}</span>
+							<span
+								class="mt-2 inline-block rounded-full border-2 border-line bg-cream px-2.5 py-0.5 text-xs font-bold text-mocha"
 							>
-								{#each data.ngos.filter((n) => n.id === pick.id || !picks.some((p) => p.id === n.id)) as n (n.id)}
-									<option value={n.id}>{n.shortName}</option>
-								{/each}
-							</select>
-						</label>
-					</div>
+								{categoryById.get(ngo.categoryId)?.name}
+							</span>
+						</span>
+						<span
+							class={[
+								'grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 transition',
+								on ? 'border-clay bg-clay text-white' : 'border-line bg-white'
+							]}
+						>
+							{#if on}<Icon name="check" size={18} stroke={3} />{/if}
+						</span>
+					</button>
 				{/if}
 			{/each}
 		</div>
-		<div class="mt-auto pt-8">
-			<Button block onclick={() => (step = 2)} disabled={percents.every((p) => p === 0)}>
-				Continue
-			</Button>
-		</div>
-	{:else}
-		<h1 class="text-3xl">Your monthly gift</h1>
+	{:else if step === 2}
+		<h1 class="text-3xl">Share your 100%</h1>
 		<p class="mt-2 mb-6 text-mocha">
-			Every euro becomes one token, dripped into your cabin day by day.
+			{#if chosen.length > 1}
+				Drag a slider and the others adjust, so it always adds up to 100%.
+			{:else}
+				All of your donation goes to {ngoById.get(chosen[0])?.shortName}.
+			{/if}
 		</p>
-		<div class="grid grid-cols-2 gap-3">
+		<SplitSliders rows={splitRows} bind:shares />
+	{:else}
+		<h1 class="text-3xl">How much each month?</h1>
+		<p class="mt-2 text-mocha">Pick an amount. You can change or pause it anytime.</p>
+		<p class="mt-6 text-center font-heading text-7xl leading-none font-semibold tabular-nums">
+			€{monthly}
+		</p>
+		<p class="mt-2 mb-6 text-center font-bold text-mocha">per month</p>
+		<div class="grid grid-cols-4 gap-2.5">
 			{#each PRESETS as p (p)}
+				{@const on = !custom && amount === p}
 				<button
 					type="button"
 					class={[
-						'card py-5 font-heading text-2xl font-semibold transition',
-						!customAmount && amount === p && 'border-clay! bg-[#FBE7DD]'
+						'rounded-2xl border-2 py-3.5 font-heading text-xl font-semibold transition',
+						on ? 'border-clay bg-[#F8E9DF]' : 'border-line bg-card'
 					]}
-					aria-pressed={!customAmount && amount === p}
+					aria-pressed={on}
 					onclick={() => {
 						amount = p;
-						customAmount = '';
+						custom = '';
 					}}
 				>
-					{p} €
+					€{p}
 				</button>
 			{/each}
 		</div>
-		<label class="mt-4 flex flex-col gap-1.5 font-bold">
-			Or choose your own amount
+		<label
+			class={[
+				'mt-3 flex items-center gap-2 rounded-2xl border-2 bg-card py-1.5 pr-2 pl-5 transition',
+				custom ? 'border-clay' : 'border-line'
+			]}
+		>
+			<span class="flex-1 font-bold text-mocha">Other amount</span>
+			<span class="font-heading font-semibold">€</span>
 			<input
 				type="number"
 				min="1"
 				max="1000"
 				inputmode="numeric"
-				placeholder="e.g. 15"
-				bind:value={customAmount}
+				placeholder="0"
+				bind:value={custom}
+				class="w-20 border-0! bg-transparent! text-right font-heading text-lg font-semibold focus:ring-0"
 			/>
 		</label>
 
-		<div class="mt-6 flex flex-col gap-2 card p-4">
-			{#each picks as pick, i (pick.id)}
-				{#if percents[i] > 0}
-					<div class="flex items-center justify-between text-sm">
-						<span class="flex items-center gap-2">
-							<span class="h-2.5 w-2.5 rounded-full" style:background={ngoById.get(pick.id)?.color}
-							></span>
-							{ngoById.get(pick.id)?.shortName}
-						</span>
-						<span class="font-bold tabular-nums">
-							{((monthly * percents[i]) / 100).toFixed(2)} €
-						</span>
-					</div>
-				{/if}
-			{/each}
-			<div
-				class="mt-1 flex items-center gap-2 border-t-2 border-dashed border-line pt-3 text-sm text-mocha"
-			>
-				<Coin />
-				<span>{monthly} tokens a month · about {tokensPerDay(monthly).toFixed(1)} per day</span>
-			</div>
+		<div class="mt-3 card rounded-[18px] p-5">
+			<p class="mb-3 text-sm font-extrabold tracking-widest text-mocha uppercase">Where it goes</p>
+			<ul class="flex flex-col gap-2.5">
+				{#each chosen as id, i (id)}
+					{@const ngo = ngoById.get(id)}
+					{#if ngo && shares[i] > 0}
+						<li class="flex items-center gap-3">
+							<span class="h-3 w-3 shrink-0 rounded-full" style:background={ngo.color}></span>
+							<span class="min-w-0 flex-1 truncate font-semibold">
+								{ngo.shortName} <span class="text-mocha">· {shares[i]}%</span>
+							</span>
+							<span class="font-bold tabular-nums">{euro((monthly * shares[i]) / 100)}</span>
+						</li>
+					{/if}
+				{/each}
+			</ul>
 		</div>
-
 		{#if form?.error}<p class="mt-4 font-bold text-clay" role="alert">{form.error}</p>{/if}
-
-		<form
-			method="POST"
-			class="mt-auto pt-8"
-			use:enhance={() => {
-				busy = true;
-				return async ({ update }) => {
-					await update();
-					busy = false;
-				};
-			}}
-		>
-			{#each picks as pick, i (pick.id)}
-				<input type="hidden" name="ngo" value={pick.id} />
-				<input type="hidden" name="weight" value={percents[i]} />
-			{/each}
-			<input type="hidden" name="amount" value={monthly} />
-			<Button type="submit" block disabled={busy || monthly < 1 || monthly > 1000}>
-				Start giving {monthly} € a month
-			</Button>
-			<p class="mt-3 text-center text-xs text-mocha">Demo only: no real payment is made.</p>
-		</form>
 	{/if}
+
+	<footer class="sticky bottom-0 mt-auto bg-cream pt-6 pb-6">
+		{#if step === 0}
+			<p class="mb-3 text-center font-bold text-mocha">
+				{causes.length
+					? `${causes.length} ${causes.length === 1 ? 'cause' : 'causes'} selected`
+					: 'Pick at least one cause'}
+			</p>
+			<Button block onclick={findNgos} disabled={!causes.length}>Find my NGOs</Button>
+		{:else if step === 1}
+			<p class="mb-3 text-center font-bold text-mocha">
+				{kept.length} of {matches.length} selected
+			</p>
+			<Button block onclick={toSplit} disabled={!kept.length}>Split my donation</Button>
+		{:else if step === 2}
+			<Button block onclick={() => (step = 3)}>Continue</Button>
+		{:else}
+			<p class="mb-3 text-center text-sm text-mocha">
+				{monthly} tokens a month · demo, no real payment
+			</p>
+			<form
+				method="POST"
+				use:enhance={() => {
+					busy = true;
+					return async ({ update }) => {
+						await update();
+						busy = false;
+					};
+				}}
+			>
+				{#each chosen as id, i (id)}
+					<input type="hidden" name="ngo" value={id} />
+					<input type="hidden" name="weight" value={shares[i]} />
+				{/each}
+				<input type="hidden" name="amount" value={monthly} />
+				<Button type="submit" block disabled={busy || monthly < 1 || monthly > 1000}>
+					Start donating
+				</Button>
+			</form>
+		{/if}
+	</footer>
 </main>

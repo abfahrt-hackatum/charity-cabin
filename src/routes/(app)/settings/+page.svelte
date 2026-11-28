@@ -4,28 +4,48 @@
 	import Button from '#lib/components/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { normalisePercents } from '#lib/domain.js';
+	import SplitSliders from '#lib/components/SplitSliders.svelte';
+	import { normalisePercents, rebalance, type SplitRow } from '#lib/domain.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	// editable copy of the saved giving settings
 	let amount = $state(0);
-	let picks = $state<{ id: string; weight: number }[]>([]);
+	/** Chosen NGO ids and their integer shares (sum 100), same order. */
+	let picks = $state<string[]>([]);
+	let shares = $state<number[]>([]);
 	$effect.pre(() => {
 		amount = data.user.monthlyAmount;
-		picks = data.allocations.map((a) => ({ id: a.ngoId, weight: a.percent }));
+		picks = data.allocations.map((a) => a.ngoId);
+		shares = normalisePercents(data.allocations.map((a) => a.percent));
 	});
 	let busy = $state(false);
 
-	const percents = $derived(normalisePercents(picks.map((p) => p.weight)));
 	const ngoById = $derived(new Map(data.ngos.map((n) => [n.id, n])));
+	const rows = $derived(
+		picks.map((id) => ({
+			id,
+			name: ngoById.get(id)?.shortName ?? id,
+			color: ngoById.get(id)?.color ?? '#8A6550'
+		}))
+	);
 	const available = (current?: string) =>
-		data.ngos.filter((n) => n.id === current || !picks.some((p) => p.id === n.id));
+		data.ngos.filter((n) => n.id === current || !picks.includes(n.id));
 
+	/** New organisations get an equal share; the others shrink proportionally. */
 	function add() {
 		const next = available()[0];
-		if (next) picks.push({ id: next.id, weight: 25 });
+		if (!next) return;
+		picks = [...picks, next.id];
+		shares = rebalance([...shares, 0], picks.length - 1, Math.floor(100 / picks.length));
+	}
+	function remove(i: number) {
+		picks = picks.filter((_, j) => j !== i);
+		shares = normalisePercents(shares.filter((_, j) => j !== i));
+	}
+	function swap(i: number, id: string) {
+		picks = picks.map((p, j) => (j === i ? id : p));
 	}
 	const submit = () => {
 		busy = true;
@@ -42,69 +62,61 @@
 	<PageHeader title="Settings" back={resolve('/(app)/room')} />
 	<p class="mt-1 text-sm text-mocha">Signed in as {data.user.name} · {data.email}</p>
 
-	<form method="POST" action="?/giving" use:enhance={submit} class="mt-5 card p-4">
-		<h2 class="text-xl">Monthly gift</h2>
-		<p class="text-sm text-mocha">Changes apply from your next donation month.</p>
-		<label class="mt-3 flex items-center gap-3 font-bold">
-			<input
-				name="amount"
-				type="number"
-				min="1"
-				max="1000"
-				required
-				bind:value={amount}
-				class="w-28"
-			/>
-			€ per month
-		</label>
-
-		<div class="mt-4 flex flex-col gap-4">
-			{#each picks as pick, i (i)}
-				<div>
-					<div class="flex items-center gap-2">
-						<span
-							class="h-3 w-3 shrink-0 rounded-full"
-							style:background={ngoById.get(pick.id)?.color}
-						></span>
-						<select
-							name="ngo"
-							bind:value={pick.id}
-							class="flex-1 py-1.5 text-sm font-bold"
-							aria-label="Organisation {i + 1}"
-						>
-							{#each available(pick.id) as n (n.id)}
-								<option value={n.id}>{n.shortName}</option>
-							{/each}
-						</select>
-						<span class="w-12 text-right font-heading text-lg font-semibold tabular-nums">
-							{percents[i]}%
-						</span>
-						<button
-							type="button"
-							class="grid h-9 w-9 place-items-center rounded-full text-mocha hover:bg-tile disabled:opacity-30"
-							aria-label="Remove {ngoById.get(pick.id)?.shortName}"
-							disabled={picks.length === 1}
-							onclick={() => picks.splice(i, 1)}
-						>
-							<Icon name="trash" size={18} />
-						</button>
-					</div>
-					<input
-						type="range"
-						min="0"
-						max="100"
-						bind:value={pick.weight}
-						class="mt-2 w-full accent-clay"
-						aria-label="Share for {ngoById.get(pick.id)?.shortName}"
-					/>
-					<input type="hidden" name="weight" value={percents[i]} />
-				</div>
-			{/each}
+	<form method="POST" action="?/giving" use:enhance={submit} class="mt-5">
+		<div class="card p-4">
+			<h2 class="text-xl">Monthly gift</h2>
+			<p class="text-sm text-mocha">Changes apply from your next donation month.</p>
+			<label class="mt-3 flex items-center gap-3 font-bold">
+				<input
+					name="amount"
+					type="number"
+					min="1"
+					max="1000"
+					required
+					bind:value={amount}
+					class="w-28"
+				/>
+				€ per month
+			</label>
 		</div>
+
+		<h2 class="mt-6 mb-1 text-xl">Your split</h2>
+		<p class="mb-3 text-sm text-mocha">
+			Drag a slider and the others adjust, so it always adds up to 100%.
+		</p>
+		<SplitSliders {rows} bind:shares>
+			{#snippet title(row: SplitRow, i: number)}
+				<select
+					name="ngo"
+					value={row.id}
+					onchange={(e) => swap(i, e.currentTarget.value)}
+					class="w-full truncate border-0! bg-transparent! py-0 pl-0 font-heading text-lg font-semibold focus:ring-0"
+					aria-label="Organisation {i + 1}"
+				>
+					{#each available(row.id) as n (n.id)}
+						<option value={n.id}>{n.shortName}</option>
+					{/each}
+				</select>
+			{/snippet}
+			{#snippet actions(row: SplitRow, i: number)}
+				<button
+					type="button"
+					class="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-mocha hover:bg-tile disabled:opacity-30"
+					aria-label="Remove {row.name}"
+					disabled={picks.length === 1}
+					onclick={() => remove(i)}
+				>
+					<Icon name="trash" size={18} />
+				</button>
+			{/snippet}
+		</SplitSliders>
+		{#each picks as id, i (id)}
+			<input type="hidden" name="weight" value={shares[i]} />
+		{/each}
 		{#if picks.length < 4}
 			<button
 				type="button"
-				class="mt-3 flex items-center gap-1.5 font-bold text-clay"
+				class="mx-auto mt-4 flex items-center gap-1.5 font-bold text-clay"
 				onclick={add}
 			>
 				<Icon name="plus" size={18} /> Add organisation

@@ -6,6 +6,7 @@ import {
 	loyaltyProgress,
 	normalisePercents,
 	pickOffers,
+	rebalance,
 	splitDonation,
 	wallet
 } from './domain';
@@ -125,5 +126,30 @@ describe('pickOffers', () => {
 		const a = pickOffers(items, 'user-a').map((o) => o.id);
 		const b = pickOffers(items, 'user-b').map((o) => o.id);
 		expect(a.slice(2)).not.toEqual(b.slice(2));
+	});
+});
+
+describe('rebalance', () => {
+	const total = (v: number[]) => v.reduce((s, x) => s + x, 0);
+	it('keeps the moved share and adjusts the others proportionally', () => {
+		expect(rebalance([50, 30, 20], 0, 60)).toEqual([60, 24, 16]);
+	});
+	it('always sums to 100', () => {
+		for (const [shares, i, v] of [
+			[[34, 33, 33], 1, 71],
+			[[100, 0, 0], 0, 40],
+			[[25, 25, 25, 25], 3, 100],
+			[[10, 90], 1, 0]
+		] as const) {
+			const out = rebalance([...shares], i, v);
+			expect(total(out)).toBe(100);
+			expect(out[i]).toBe(v);
+		}
+	});
+	it('splits evenly when the others are all 0', () => {
+		expect(rebalance([100, 0, 0], 0, 40)).toEqual([40, 30, 30]);
+	});
+	it('pins a single share to 100', () => {
+		expect(rebalance([100], 0, 20)).toEqual([100]);
 	});
 });

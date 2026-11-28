@@ -105,6 +105,30 @@ export function normalisePercents(values: number[]): number[] {
 	return floored;
 }
 
+/** One row of the "Share your 100%" sliders. */
+export type SplitRow = { id: string; name: string; color: string };
+
+/**
+ * Sets share `index` to `value` (0–100) and spreads the rest over the other shares in proportion to
+ * their current size (evenly if they are all 0), so the integer shares always add up to 100.
+ */
+export function rebalance(shares: number[], index: number, value: number): number[] {
+	if (shares.length <= 1) return shares.map(() => 100);
+	const v = Math.min(100, Math.max(0, Math.round(value)));
+	const others = shares.filter((_, i) => i !== index);
+	const rest = normalisePercents(others).map((p) => (p * (100 - v)) / 100);
+	const floored = rest.map(Math.floor);
+	let left = 100 - v - floored.reduce((s, x) => s + x, 0);
+	const order = rest.map((x, i) => [x - floored[i], i] as const).sort((a, b) => b[0] - a[0]);
+	for (const [, i] of order) {
+		if (left-- <= 0) break;
+		floored[i]++;
+	}
+	const out = [...floored];
+	out.splice(index, 0, v);
+	return out;
+}
+
 export const OFFER_COUNT = 5;
 
 /** Stable 32-bit FNV-1a hash, used for a per-user shop order. */
