@@ -42,14 +42,16 @@
 	const lines = $derived([...series.map((s) => s.values), ...(sum ? [sum.values] : [])]);
 	const STROKE = 2.5;
 	/**
-	 * Pixel y of every line at every point. Lines that would cover each other (e.g. an even split
-	 * between two NGOs, or several lines at 0 €) are fanned out side by side, one stroke apart, so
-	 * each stays visible. The tooltip still shows the exact values.
+	 * Pixel y of every line at every point. NGO lines that would cover each other (e.g. an even
+	 * split between two NGOs) are fanned out side by side, one stroke apart, so each stays visible.
+	 * The total line (dashed, drawn on top) always sits at its true value, and where every line is
+	 * at 0 € (the start) they all meet in one point. The tooltip still shows the exact values.
 	 */
 	const ys = $derived.by(() => {
 		const out = lines.map((values) => values.map(y));
 		for (let i = 0; i < n; i++) {
-			const order = lines.map((_, l) => l).sort((a, b) => out[a][i] - out[b][i] || a - b);
+			if (lines.every((values) => values[i] === 0)) continue;
+			const order = series.map((_, l) => l).sort((a, b) => out[a][i] - out[b][i] || a - b);
 			for (let k = 0; k < order.length;) {
 				let end = k + 1;
 				while (end < order.length && out[order[end]][i] - out[order[end - 1]][i] < STROKE) end++;
@@ -211,10 +213,11 @@
 		</div>
 	{/if}
 
-	<!-- legend with current totals (identity never by color alone) -->
-	<ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+	<!-- legend with current totals (identity never by color alone): the total on its own row,
+	     then two even columns, so no entry is left alone on a line -->
+	<ul class="mt-2 grid grid-cols-[auto_auto] justify-start gap-x-5 gap-y-1 text-xs">
 		{#if sum}
-			<li class="flex items-center gap-1.5">
+			<li class="col-span-2 flex items-center gap-1.5">
 				<svg width="14" height="4" aria-hidden="true">
 					<line
 						x1="0"
@@ -231,8 +234,8 @@
 			</li>
 		{/if}
 		{#each series as s (s.id)}
-			<li class="flex items-center gap-1.5">
-				<span class="h-2.5 w-2.5 rounded-full" style:background={s.color}></span>
+			<li class="flex items-center gap-1.5 whitespace-nowrap">
+				<span class="h-2.5 w-2.5 shrink-0 rounded-full" style:background={s.color}></span>
 				<span class="font-bold">{s.name}</span>
 				<span class="text-mocha tabular-nums">{format(s.values[n - 1] ?? 0)}</span>
 			</li>

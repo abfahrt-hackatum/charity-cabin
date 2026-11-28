@@ -150,7 +150,12 @@
 	// ---- live phone ----
 	let phoneSrc = $state<string | null>(null);
 	let interlude = $state<string | null>(null);
-	let phone = $state<PhoneContext>({ path: null, onboardingStep: null, section: null, sheet: null });
+	let phone = $state<PhoneContext>({
+		path: null,
+		onboardingStep: null,
+		section: null,
+		sheet: null
+	});
 	let frameEl: HTMLIFrameElement | undefined;
 	let loadedKey: string | null = null;
 	let loadedWho: string | null = null;
@@ -412,8 +417,8 @@
 						items={[
 							{ title: 'Every euro, per NGO', match: { path: '/impact' } },
 							{
-								title: 'What your gift funds',
-								match: { path: '/impact', section: 'What your gift does' }
+								title: 'What your donation funds',
+								match: { path: '/impact', section: 'What your donation does' }
 							},
 							{ title: 'News straight from the NGOs', match: { path: '/impact', section: 'News' } }
 						]}

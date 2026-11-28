@@ -31,7 +31,7 @@ idle, the screen is kept awake, and all animations respect `prefers-reduced-moti
 The text next to the phone follows the demo: page, onboarding step and the section heading
 (`h2` in a `section`) scrolled into the upper half. It never goes backwards within a slide, so
 returning to the room after buying keeps "Shop" ticked. Renaming a heading the deck matches
-(`Supporter rewards`, `What your gift does`, `News…`) needs the same change in
+(`Supporter rewards`, `What your donation does`, `News…`) needs the same change in
 `routes/pitch/+page.svelte`.
 
 Each persona is reset whenever the phone switches to it (moving between slides of the same

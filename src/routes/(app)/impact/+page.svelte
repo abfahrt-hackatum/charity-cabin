@@ -86,7 +86,7 @@
 		</p>
 		<p class="mt-1 font-heading text-4xl font-semibold">{euro(data.totalCents)} given</p>
 		{#if !data.monthsGiving}
-			<p class="mt-2 text-sm text-mocha">Your first gift will show up here.</p>
+			<p class="mt-2 text-sm text-mocha">Your first donation will show up here.</p>
 		{/if}
 		{#if data.history.length}
 			<div class="mt-3">
@@ -105,7 +105,7 @@
 	<!-- 3 · where the money goes now -->
 	{#if data.split.length}
 		<section class="mt-6">
-			<h2 class="text-xl">Your monthly gift</h2>
+			<h2 class="text-xl">Your monthly donation</h2>
 			<div class="mt-3 card p-4">
 				<div class="flex items-baseline justify-between gap-3">
 					<p class="font-heading text-2xl font-semibold">
@@ -133,8 +133,9 @@
 						<li class="flex items-center gap-2">
 							<span class="h-3 w-3 shrink-0 rounded-full" style:background={s.color}></span>
 							<span class="flex-1 font-bold">{s.shortName}</span>
-							<span class="text-mocha tabular-nums">
-								{euro(s.cents)} · {Math.round((s.cents / (data.monthlyAmount * 100)) * 100)}%
+							<span class="font-bold tabular-nums">{euro(s.cents)}</span>
+							<span class="w-10 text-right text-mocha tabular-nums">
+								{Math.round((s.cents / (data.monthlyAmount * 100)) * 100)}%
 							</span>
 						</li>
 					{/each}
@@ -217,7 +218,7 @@
 
 	{#if data.current.length}
 		<section class="mt-6">
-			<h2 class="text-xl">What your gift does</h2>
+			<h2 class="text-xl">What your donation does</h2>
 			<ul class="mt-3 flex flex-col gap-3">
 				{#each data.current as ngo (ngo.id)}
 					{@render impactCard(ngo, false)}
@@ -289,7 +290,8 @@
 					<div class="p-4">
 						<p class="flex items-center gap-2 text-xs font-bold text-mocha">
 							<NgoLogo name={post.ngoName} logoUrl={post.ngoLogo} color={post.ngoColor} size={22} />
-							{post.ngoName} · {day(post.createdAt)}
+							{post.ngoName}
+							<span class="font-semibold">{day(post.createdAt)}</span>
 							{#if post.isNew}
 								<span class="ml-auto rounded-full bg-mustard px-2 py-0.5 text-[10px] text-cocoa">
 									NEW

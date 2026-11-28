@@ -72,7 +72,7 @@
 					<InfoLine icon="sparkle">You’ll have {glimmers(balance - item.price)} left</InfoLine>
 				{:else if daysToAfford}
 					<InfoLine icon="clock">
-						At your monthly gift you can buy it {wait(daysToAfford)}
+						At your monthly donation you can buy it {wait(daysToAfford)}
 					</InfoLine>
 				{/if}
 			{/if}

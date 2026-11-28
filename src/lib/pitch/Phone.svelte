@@ -2,9 +2,11 @@
 	The live phone: a real iframe of the app in a phone frame, positioned on the 1920 × 1080 stage.
 	It glides between spots ('hero' right, 'left', 'hidden' below the stage). While a new page
 	loads it shows a cream loading screen, or the `interlude` text (e.g. "4 months later") for at
-	least INTERLUDE_MS so the time jump reads as a moment.
+	least INTERLUDE_MS so the time jump reads as a moment: a calendar tears off one page per month
+	(its leading number) until it shows this month.
 -->
 <script lang="ts">
+	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -31,7 +33,9 @@
 	const VIEW_H = 844;
 	/** App pixels → stage pixels. */
 	const ZOOM = 1.07;
-	const INTERLUDE_MS = 1800;
+	/** Each month page of the interlude calendar flips this long after the previous one. */
+	const PAGE_MS = 320;
+	const INTERLUDE_MS = 2300;
 
 	let frame = $state<HTMLIFrameElement>();
 	let loading = $state(true);
@@ -49,15 +53,40 @@
 		minUntil = interlude ? Date.now() + (prefersReducedMotion.current ? 900 : INTERLUDE_MS) : 0;
 	});
 
+	/** Month names from "N months ago" up to this month, for the calendar pages. */
+	const months = $derived.by(() => {
+		const count = Math.min(12, parseInt(interlude ?? '', 10) || 0);
+		const now = new Date();
+		return Array.from({ length: count + 1 }, (_, i) =>
+			new Date(now.getFullYear(), now.getMonth() - count + i, 1).toLocaleString('en', {
+				month: 'short'
+			})
+		);
+	});
+
+	/**
+	 * The cover leaves softly instead of snapping away: it fades out while growing a little, so
+	 * the app seems to come forward out of the loading or "months later" screen.
+	 */
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	function reveal(_node?: Element) {
+		return {
+			duration: prefersReducedMotion.current ? 200 : 550,
+			easing: cubicOut,
+			css: (t: number) =>
+				prefersReducedMotion.current
+					? `opacity: ${t}`
+					: `opacity: ${t}; transform: scale(${1 + (1 - t) * 0.06})`
+		};
+	}
+
 	function loaded() {
 		if (!frame) return;
 		onframe?.(frame);
 		clearTimeout(hideTimer);
 		hideTimer = setTimeout(
-			() => {
-				loading = false;
-				showInterlude = false;
-			},
+			// showInterlude stays as it is, so the cover keeps its content while it fades out
+			() => (loading = false),
 			Math.max(0, minUntil - Date.now())
 		);
 	}
@@ -83,12 +112,24 @@
 				onload={loaded}
 			></iframe>
 		{/if}
-		{#if !disabled && (loading || showInterlude)}
-			<div class="cover" class:interlude={showInterlude}>
+		{#if !disabled && loading}
+			<div class="cover" class:interlude={showInterlude} out:reveal>
 				{#if showInterlude}
-					<span class="calendar"><Icon name="calendar" size={88} stroke={1.8} /></span>
-					<p class="font-heading text-5xl font-semibold">{interlude}</p>
-					<span class="sparkles"><Glimmer size={40} animated /></span>
+					<div class="calendar" aria-hidden="true">
+						<span class="rings"></span>
+						<!-- the first month on top; each page flips away to show the next one -->
+						{#each months as month, i (i)}
+							<span
+								class="page"
+								class:flips={i < months.length - 1}
+								style:z-index={months.length - i}
+								style:--delay="{250 + i * PAGE_MS}ms"
+							>
+								{month}
+							</span>
+						{/each}
+					</div>
+					<p class="title font-heading text-5xl font-semibold">{interlude}</p>
 				{:else}
 					<Glimmer size={64} animated />
 				{/if}
@@ -151,36 +192,65 @@
 		color: var(--color-cocoa);
 	}
 	.calendar {
-		color: var(--color-clay);
-		animation: flip 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 3;
+		position: relative;
+		width: 220px;
+		height: 210px;
+		perspective: 700px;
 	}
-	.interlude p {
-		animation: pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	/* the binding rings: a clay strip across the top of the card */
+	.rings {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 20;
+		height: 40px;
+		border-radius: 28px 28px 0 0;
+		background: var(--color-clay);
 	}
-	@keyframes flip {
-		0% {
-			transform: rotateX(0deg);
-		}
-		50% {
-			transform: rotateX(80deg);
-		}
-		100% {
-			transform: rotateX(0deg);
+	.page {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		padding-top: 40px;
+		border-radius: 28px;
+		background: var(--color-card);
+		box-shadow: var(--shadow-warm);
+		color: var(--color-cocoa);
+		font-family: var(--font-heading);
+		font-size: 76px;
+		font-weight: 600;
+		transform-origin: 50% 40px;
+		backface-visibility: hidden;
+	}
+	.page.flips {
+		animation: tear 420ms cubic-bezier(0.55, 0, 0.75, 0.4) var(--delay) forwards;
+	}
+	.title {
+		animation: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+	}
+	@keyframes tear {
+		to {
+			transform: rotateX(100deg);
+			opacity: 0;
 		}
 	}
-	@keyframes pop {
+	@keyframes rise {
 		from {
 			opacity: 0;
-			transform: scale(0.85);
+			transform: translateY(16px);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.phone {
 			transition: opacity 300ms ease;
 		}
-		.calendar,
-		.interlude p {
+		.title {
 			animation: none;
+		}
+		/* no flipping: only this month's page */
+		.page.flips {
+			animation: none;
+			opacity: 0;
 		}
 	}
 </style>

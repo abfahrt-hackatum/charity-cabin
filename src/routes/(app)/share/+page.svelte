@@ -9,7 +9,7 @@
 	let { data }: PageProps = $props();
 
 	const FILE_NAME = 'my-charity-cabin.png';
-	const SHARE_TEXT = 'My cozy Charity Cabin grows with every monthly gift. Build yours too!';
+	const SHARE_TEXT = 'My cozy Charity Cabin grows with every monthly donation. Build yours too!';
 
 	let file = $state<File | null>(null);
 	let preview = $state<string | null>(null);

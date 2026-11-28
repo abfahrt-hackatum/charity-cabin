@@ -54,6 +54,22 @@
 		font-family: var(--font-heading);
 		font-weight: 600;
 	}
+	/* no lonely last word: headings break into even lines, body text avoids orphans */
+	h1,
+	h2,
+	h3,
+	h4 {
+		text-wrap: balance;
+	}
+	p,
+	li,
+	dd,
+	dt,
+	label,
+	figcaption,
+	blockquote {
+		text-wrap: pretty;
+	}
 }
 
 @layer components {

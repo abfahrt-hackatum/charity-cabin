@@ -34,9 +34,9 @@
 				{#if months === undefined}
 					Unlocked by giving to {ngoName} for {monthsLabel(requiredMonths)}
 				{:else if unlocked}
-					Unlocked · {monthsLabel(months)} of giving to {ngoName}
+					Unlocked after {monthsLabel(months)} of giving to {ngoName}
 				{:else}
-					Unlocks after {monthsLabel(requiredMonths)} of giving · {monthsLabel(months)} so far
+					Unlocks after {monthsLabel(requiredMonths)} of giving, {monthsLabel(months)} so far
 				{/if}
 			</p>
 		</div>

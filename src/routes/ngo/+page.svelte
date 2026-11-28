@@ -53,8 +53,8 @@
 <section class="mt-4 card p-4">
 	<h2 class="text-xl">Impact unit</h2>
 	<p class="text-sm text-mocha">
-		Donors see their gift in your unit, e.g. “≈ 12 school meals”. Use a figure you publish yourself
-		and link to it.
+		Donors see their donation in your unit, e.g. “≈ 12 school meals”. Use a figure you publish
+		yourself and link to it.
 	</p>
 	<form
 		method="POST"

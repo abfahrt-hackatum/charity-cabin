@@ -71,7 +71,7 @@
 
 	<div class="mt-3 flex items-end justify-between gap-3">
 		<div>
-			<h2 class="text-2xl">Monthly gift</h2>
+			<h2 class="text-2xl">Monthly donation</h2>
 			<p class="text-sm text-mocha">
 				Split across {organisations}
 				{organisations === 1 ? 'organisation' : 'organisations'}

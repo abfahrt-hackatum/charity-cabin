@@ -49,6 +49,9 @@ After completing the code, ask the user if they want a playground link. Only cal
   No decorative separators or typical AI-generated filler: no middle dots (`Subscribe · €10`),
   no `--` or em dashes, no arrows or ellipses as decoration, no stacked labels. Write
   "Subscribe for €10 a month", not "Subscribe · €10 / month".
+- **No lonely words or icons on a line.** Headings balance and body text avoids orphans
+  (`text-wrap` in `layout.css`); a value and its icon or unit never wrap apart. Check new text at
+  the phone width (390 px).
 - Follow `DESIGN_DOCUMENT.md` for visuals (colours, radii, fonts, press shadows, no emoji) and
   respect `prefers-reduced-motion` for every animation.
 

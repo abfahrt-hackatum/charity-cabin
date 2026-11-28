@@ -167,7 +167,7 @@
 								{v.price}
 								{#if v.price > balance}
 									<span class="text-sm font-semibold text-mocha">
-										· need {v.price - balance} more
+										Need {v.price - balance} more
 									</span>
 								{/if}
 							</p>

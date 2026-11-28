@@ -43,7 +43,7 @@
 		</li>
 	{:else}
 		<li class="mt-6 text-center text-mocha">
-			No updates yet. Tell your supporters what their monthly gifts make possible.
+			No updates yet. Tell your supporters what their monthly donations make possible.
 		</li>
 	{/each}
 </ul>

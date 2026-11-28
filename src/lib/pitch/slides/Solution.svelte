@@ -18,7 +18,7 @@
 			icon: 'calendar',
 			color: 'var(--color-sage)',
 			title: 'Give monthly',
-			text: 'Pick causes and real NGOs, split one monthly gift.'
+			text: 'Pick causes and real NGOs, split one monthly donation.'
 		},
 		{
 			icon: 'glimmer',
@@ -75,7 +75,8 @@
 	in:rise={{ delay: 950 }}
 >
 	<p class="mr-4 shrink-0 text-[30px] font-bold text-mocha">
-		<span class="font-heading text-[40px] font-semibold text-cocoa">{ngos.length}</span> real NGOs ·
+		<span class="font-heading text-[40px] font-semibold text-cocoa">{ngos.length}</span> real NGOs
+		in
 		<span class="font-heading text-[40px] font-semibold text-cocoa">{causeCount}</span> causes
 	</p>
 	{#each logos as ngo (ngo.id)}

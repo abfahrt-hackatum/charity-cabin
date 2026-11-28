@@ -270,7 +270,7 @@
 							</span>
 							<span class="block text-sm text-mocha">
 								{selected.vinyl
-									? `by ${selected.vinyl.ngoName} · change vinyl`
+									? `by ${selected.vinyl.ngoName}. Tap to change.`
 									: 'Visit the vinyl store'}
 							</span>
 						</span>
@@ -308,7 +308,7 @@
 						{:else}
 							The last upgrade for this item
 						{/if}{#if balance >= next.cost}
-							&nbsp;· you’ll have {glimmers(balance - next.cost)} left{/if}
+							. You’ll have {glimmers(balance - next.cost)} left.{/if}
 					</InfoLine>
 				{/if}
 				{#if upgradeError}

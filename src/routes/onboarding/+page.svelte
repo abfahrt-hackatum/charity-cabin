@@ -346,7 +346,7 @@
 								<li class="flex items-center gap-3">
 									<span class="h-3 w-3 shrink-0 rounded-full" style:background={ngo.color}></span>
 									<span class="min-w-0 flex-1 truncate font-semibold">
-										{ngo.shortName} <span class="text-mocha">· {formatShare(shares[i])}</span>
+										{ngo.shortName} <span class="ml-1 text-mocha">{formatShare(shares[i])}</span>
 									</span>
 									<span class="font-bold tabular-nums">{euro((monthly * shares[i]) / 100)}</span>
 								</li>

@@ -75,16 +75,16 @@
 
 <main class="min-h-dvh px-5 pt-6 pb-10">
 	<PageHeader title="Settings" back={resolve('/(app)/room')} />
-	<p class="mt-1 text-sm text-mocha">Signed in as {data.user.name} · {data.email}</p>
+	<p class="mt-1 text-sm text-mocha">Signed in as {data.user.name} ({data.email})</p>
 
 	<form method="POST" action="?/giving" use:enhance={submit} class="mt-5">
 		<div class="card p-4">
-			<h2 class="text-xl">Monthly gift</h2>
+			<h2 class="text-xl">Monthly donation</h2>
 			<p class="text-sm text-mocha">Changes apply from your next donation month.</p>
 			{#if data.payments.enabled}
 				<p class="mt-1 text-sm font-bold text-mocha">
 					{#if data.payments.subscription}
-						{data.payments.subscription.amount} € a month via Stripe · next payment on {day(
+						{data.payments.subscription.amount} € a month via Stripe. Next payment on {day(
 							data.payments.subscription.nextPayment
 						)}
 					{:else}
@@ -160,12 +160,12 @@
 			<p class="mt-3 font-bold text-sage" role="status">Payment set up. Thank you!</p>
 		{:else if !form && data.payment}
 			<p class="mt-3 font-bold text-clay" role="alert">
-				The payment did not go through. Your monthly gift was not changed.
+				The payment did not go through. Your monthly donation was not changed.
 			</p>
 		{/if}
 		{#if confirm}
 			<div class="mt-4 card p-4" role="alertdialog" aria-labelledby="confirm-title">
-				<h3 id="confirm-title" class="text-lg">Change your monthly gift?</h3>
+				<h3 id="confirm-title" class="text-lg">Change your monthly donation?</h3>
 				<p class="mt-1 text-sm text-mocha">
 					From <b>{confirm.from} €</b> to <b>{confirm.to} €</b> a month. Nothing is charged today.
 					Starting {day(confirm.nextPayment)}, your saved payment method is charged {confirm.to} € every

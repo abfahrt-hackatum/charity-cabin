@@ -39,14 +39,14 @@ export function paymentConfig() {
 	};
 }
 
-/** Our own product for the monthly gift (Checkout's auto-created ones can't get new prices). */
+/** Our own product for the monthly donation (Checkout's auto-created ones can't get new prices). */
 const PRODUCT_ID = 'charity_cabin_gift';
 async function giftProduct() {
 	const s = stripe();
 	try {
 		await s.products.retrieve(PRODUCT_ID);
 	} catch {
-		await s.products.create({ id: PRODUCT_ID, name: 'Charity Cabin monthly gift' });
+		await s.products.create({ id: PRODUCT_ID, name: 'Charity Cabin monthly donation' });
 	}
 	return PRODUCT_ID;
 }
@@ -54,7 +54,7 @@ async function giftProduct() {
 /** Where Checkout sessions live (allowed as an external redirect target). */
 export const CHECKOUT_ORIGIN = 'https://checkout.stripe.com';
 
-/** Starts a Stripe Checkout session for a monthly gift and returns its URL. */
+/** Starts a Stripe Checkout session for a monthly donation and returns its URL. */
 export async function startCheckout(opts: {
 	user: User;
 	amount: number;
@@ -79,7 +79,7 @@ export async function startCheckout(opts: {
 					currency: 'eur',
 					unit_amount: amount * 100,
 					recurring: { interval: 'month' },
-					product_data: { name: 'Charity Cabin monthly gift' }
+					product_data: { name: 'Charity Cabin monthly donation' }
 				}
 			}
 		],
