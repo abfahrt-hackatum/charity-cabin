@@ -12,15 +12,33 @@
 		{
 			"binding": "DB",
 			"database_name": "charity-cabin",
+			"database_id": "50fbcb5c-0978-48d4-834f-616025c73835",
 			"migrations_dir": "drizzle"
 		}
 	],
 	"r2_buckets": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "charity-cabin-media"
+			"bucket_name": "charity-cabin"
 		}
 	],
+	// Preview deployments (non-production branches) intentionally share production storage.
+	"previews": {
+		"d1_databases": [
+			{
+				"binding": "DB",
+				"database_name": "charity-cabin",
+				"database_id": "50fbcb5c-0978-48d4-834f-616025c73835",
+				"migrations_dir": "drizzle"
+			}
+		],
+		"r2_buckets": [
+			{
+				"binding": "MEDIA",
+				"bucket_name": "charity-cabin"
+			}
+		]
+	},
 	"workers_dev": true,
 	"preview_urls": true
 }
