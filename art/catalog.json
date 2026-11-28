@@ -10,7 +10,8 @@
 			"description": "A crackling stone fireplace that keeps the whole cabin warm.",
 			"price": 45,
 			"kind": "floor",
-			"z": 10200
+			"z": 10200,
+			"light": { "radius": 520, "at": { "1": [213, 330], "2": [233, 613], "3": [258, 628] } }
 		},
 		{
 			"id": "bookshelf",
@@ -161,7 +162,8 @@
 			"kind": "floor",
 			"z": 10510,
 			"ngo": "msf",
-			"months": 5
+			"months": 5,
+			"light": { "radius": 330, "at": { "1": [58, 42] } }
 		},
 		{
 			"id": "hanging-plant-left",
@@ -208,7 +210,8 @@
 			"kind": "floor",
 			"z": 10230,
 			"ngo": "welthungerhilfe",
-			"months": 5
+			"months": 5,
+			"light": { "radius": 200, "at": { "1": [37, 16] } }
 		},
 		{
 			"id": "desk-lamp",
@@ -220,7 +223,8 @@
 			"kind": "floor",
 			"z": 10702,
 			"ngo": "save-the-children",
-			"months": 10
+			"months": 10,
+			"light": { "radius": 300, "at": { "1": [88, 56] } }
 		},
 		{
 			"id": "stocking-red",

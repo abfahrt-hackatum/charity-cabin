@@ -9,7 +9,7 @@ support surfaces) and writes:
 - static/cabin/items/<id>/<level>.<ext>  one sprite per item level (copied, or bundled)
 - static/cabin/mochi/<variant>.webp      Mochi (the plush)
 - static/cabin/hero.webp                 login illustration (the furnished level-2 scene)
-- src/lib/cabin/art.ts                   canvas size, room base, Mochi spots, platter
+- src/lib/cabin/art.ts                   canvas size, room base, Mochi spots, platter, lights
 - drizzle/<migration>.sql                (with --migration NAME) replaces the shop items
 
 With --preview DIR it also renders room composites (every scene level, and mixed levels) to check
@@ -218,6 +218,12 @@ export const MOCHI: {{ bed: Record<number, Spot>; bedZ: number; floor: Spot; flo
 
 /** Platter of the record player art (centre and radii of its ellipse, canvas px). */
 export const PLATTER = {json.dumps(catalog['platter'])};
+
+/**
+ * Items that give light at night: where the light sits in each level's sprite (sprite px from
+ * its top-left corner) and how far it reaches (canvas px).
+ */
+export const LIGHTS: Record<string, {{ radius: number; at: Record<number, [number, number]> }}> = {json.dumps({i['id']: i['light'] for i in catalog['items'] if i.get('light')})};
 """
 (ROOT / 'src' / 'lib' / 'cabin' / 'art.ts').write_text(art_ts)
 

@@ -24,3 +24,14 @@ export const MOCHI: { bed: Record<number, Spot>; bedZ: number; floor: Spot; floo
 
 /** Platter of the record player art (centre and radii of its ellipse, canvas px). */
 export const PLATTER = { cx: 232.5, cy: 1171, rx: 49, ry: 24.5 };
+
+/**
+ * Items that give light at night: where the light sits in each level's sprite (sprite px from
+ * its top-left corner) and how far it reaches (canvas px).
+ */
+export const LIGHTS: Record<string, { radius: number; at: Record<number, [number, number]> }> = {
+	fireplace: { radius: 520, at: { '1': [213, 330], '2': [233, 613], '3': [258, 628] } },
+	'bedside-lamp': { radius: 330, at: { '1': [58, 42] } },
+	candle: { radius: 200, at: { '1': [37, 16] } },
+	'desk-lamp': { radius: 300, at: { '1': [88, 56] } }
+};

@@ -30,6 +30,7 @@
 	--color-card: #fffdf8;
 	--color-tile: #fbe9d4;
 	--color-line: #f0dcc4;
+	--color-night: #2b2740;
 
 	--font-heading: 'Fredoka', ui-rounded, system-ui, sans-serif;
 	--font-body: 'Nunito', ui-rounded, system-ui, sans-serif;
@@ -45,6 +46,7 @@
 	html {
 		background: var(--color-cream);
 		color: var(--color-cocoa);
+		transition: background-color 700ms ease;
 		font-family: var(--font-body);
 		-webkit-tap-highlight-color: transparent;
 	}
@@ -110,5 +112,15 @@
 	from {
 		opacity: 0;
 		transform: translateY(10px);
+	}
+}
+
+/* night mode in the room (see routes/(app)/room) */
+html.night {
+	background: var(--color-night);
+}
+@media (prefers-reduced-motion: reduce) {
+	html {
+		transition: none;
 	}
 }

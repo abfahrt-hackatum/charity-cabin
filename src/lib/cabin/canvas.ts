@@ -4,7 +4,7 @@
  * (higher = in front). Art comes from art/cozy-room via scripts/import-art.py; see
  * static/cabin/README.md.
  */
-import { CANVAS_H, CANVAS_W, MOCHI, PLATTER, ROOM_BASE_URL, ROOM_BOX } from './art.js';
+import { CANVAS_H, CANVAS_W, LIGHTS, MOCHI, PLATTER, ROOM_BASE_URL, ROOM_BOX } from './art.js';
 
 export { CANVAS_H, CANVAS_W, PLATTER, ROOM_BASE_URL, ROOM_BOX };
 
@@ -109,6 +109,27 @@ export function mochiOnBed(level: number): { url: string; box: Box } {
 	const b = (MOCHI.bed[level] ?? MOCHI.bed[1]).box;
 	const { w, h } = MOCHI.floor.box;
 	return { url: MOCHI.floor.url, box: { x: b.x + b.w / 2 - w / 2, y: b.y + b.h - h, w, h } };
+}
+
+/**
+ * The room's light switch: on the left wall above the record player, beside the fireplace
+ * (clear of it at every level). Canvas px of the plate before it is slanted onto the wall.
+ */
+export const LIGHT_SWITCH: Box = { x: 126, y: 971, w: 38, h: 58 };
+/** Slant of the left wall: its horizontal lines rise to the right by half a pixel per pixel. */
+export const LEFT_WALL_SKEW = -Math.atan(0.5);
+
+/** A light in the room at night (canvas px): the fireplace, a lamp or a candle. */
+export type Light = { id: string; x: number; y: number; radius: number };
+
+/** The lights of the items in the room, at each item's current art (level and placement). */
+export function lightsOf(layers: Pick<Layer, 'id' | 'box' | 'upgrade'>[]): Light[] {
+	return layers.flatMap((l) => {
+		const light = LIGHTS[l.id];
+		if (!light) return [];
+		const [dx, dy] = light.at[l.upgrade?.level ?? 1] ?? light.at[1];
+		return [{ id: l.id, x: l.box.x + dx, y: l.box.y + dy, radius: light.radius }];
+	});
 }
 
 /** Box as percentages of the canvas, for absolute positioning. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MOCHI } from './art.js';
-import { mochiLayer, spriteAt, type Sprite } from './canvas.js';
+import { MOCHI, LIGHTS } from './art.js';
+import { mochiLayer, spriteAt, type Sprite, lightsOf } from './canvas.js';
 
 const sprites: Sprite[] = [
 	{
@@ -41,5 +41,20 @@ describe('mochiLayer', () => {
 		expect([b3.w, b3.h]).toEqual([MOCHI.floor.box.w, MOCHI.floor.box.h]);
 		expect([b3.x + b3.w / 2, b3.y + b3.h]).toEqual([art.x + art.w / 2, art.y + art.h]);
 		expect(mochiLayer([bed3]).z).toBe(MOCHI.bedZ);
+	});
+});
+
+describe('lightsOf', () => {
+	it('puts the light of each light-giving item on its current art', () => {
+		const box = { x: 100, y: 200, w: 400, h: 500 };
+		const fire3 = { id: 'fireplace', box, upgrade: { level: 3, maxLevel: 3, next: null } };
+		const [l] = lightsOf([fire3, { id: 'bed', box }]);
+		expect(l).toEqual({
+			id: 'fireplace',
+			x: 100 + LIGHTS.fireplace.at[3][0],
+			y: 200 + LIGHTS.fireplace.at[3][1],
+			radius: LIGHTS.fireplace.radius
+		});
+		expect(lightsOf([{ id: 'candle', box }])[0].x).toBe(100 + LIGHTS.candle.at[1][0]);
 	});
 });

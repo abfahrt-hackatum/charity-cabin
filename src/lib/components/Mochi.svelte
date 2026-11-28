@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { MOCHI } from '#lib/cabin/art.js';
-	import { boxStyle, type Box, type Layer } from '#lib/cabin/canvas.js';
+	import { CANVAS_H, CANVAS_W, boxStyle, type Box, type Layer } from '#lib/cabin/canvas.js';
 	import {
 		BED_LAUNCH,
 		FLOOR_HOME,
@@ -23,6 +23,7 @@
 		type Point
 	} from '#lib/cabin/mochi.js';
 	import { tick, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 
 	/**
@@ -32,11 +33,14 @@
 	 */
 	let {
 		layers,
-		bedArriving = false
+		bedArriving = false,
+		sleepy = false
 	}: {
 		layers: Layer[];
 		/** A just bought bed is dropping in: Mochi waits next to it, then hops on once it landed. */
 		bedArriving?: boolean;
+		/** Lights off: Mochi goes to bed (if there is one) and sleeps until the lights come on. */
+		sleepy?: boolean;
 	} = $props();
 
 	const bed = $derived(bedSpot(layers));
@@ -52,6 +56,8 @@
 	let blinking = $state(false);
 	/** Happy ^ ^ eyes while it bounces for joy after a tap. */
 	let happy = $state(false);
+	/** Asleep (lights off): eyes closed, slow breathing, little z's. */
+	let asleep = $state(false);
 
 	// --- keeping a realistic distance to the furniture ---
 	/** Lowest visible pixel per column of each standing item's art (by url), once loaded. */
@@ -117,12 +123,15 @@
 	let hopper = $state<HTMLDivElement>();
 	let body = $state<HTMLDivElement>();
 
+	const pctX = (n: number) => `${(n / CANVAS_W) * 100}%`;
+	const pctY = (n: number) => `${(n / CANVAS_H) * 100}%`;
 	const rand = (a: number, b: number) => a + Math.random() * (b - a);
 	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-	/** Like sleep, but wakes up early when a new bed arrives. */
+	/** Like sleep, but wakes up early when a new bed arrives or the lights go off / on. */
 	async function nap(ms: number) {
 		const end = Date.now() + ms;
-		while (Date.now() < end && !bedPending) await sleep(Math.min(100, end - Date.now()));
+		while (Date.now() < end && !bedPending && sleepy === asleep)
+			await sleep(Math.min(100, end - Date.now()));
 	}
 	const done = (a: Animation) => a.finished.catch(() => {});
 	/** Hops and the happy dance run one after another, never at the same time. */
@@ -312,6 +321,27 @@
 		}
 	}
 
+	/** Waking up when the lights come on: a little stretch. */
+	const wake = () =>
+		exclusive(async () => {
+			asleep = false;
+			if (!body) return;
+			const bd = body;
+			busy = true;
+			await done(
+				bd.animate(
+					[
+						{ transform: sq(1, 1) },
+						{ transform: sq(0.88, 1.15), offset: 0.4 },
+						{ transform: sq(1.05, 0.96), offset: 0.75 },
+						{ transform: sq(1, 1) }
+					],
+					{ duration: 560, easing: 'ease-in-out' }
+				)
+			);
+			busy = false;
+		});
+
 	// blinks every few seconds, now and then twice in a row
 	$effect(() => {
 		if (prefersReducedMotion.current) return;
@@ -337,6 +367,7 @@
 		if (prefersReducedMotion.current) {
 			onBed = null;
 			at = FLOOR_HOME;
+			asleep = sleepy;
 			return;
 		}
 		let running = true;
@@ -346,6 +377,28 @@
 			while (alive()) {
 				if (bedArriving) {
 					await sleep(100);
+					continue;
+				}
+				if (sleepy && !bedPending) {
+					// lights off: off to bed, then sleep until they come back on
+					if (!asleep) {
+						const bedtime = () => alive() && sleepy;
+						if (bed && !sitting) {
+							if (!free(at)) {
+								const to = nearestFree(at, free);
+								if (to) await walk(to, bedtime);
+							}
+							await walk(launch, bedtime);
+							if (bedtime() && bed) await hop({ bed: true, at: launch }, 1);
+						}
+						if (bedtime()) asleep = true;
+					}
+					await sleep(150);
+					continue;
+				}
+				if (asleep) {
+					await wake();
+					await nap(rand(600, 1400));
 					continue;
 				}
 				if (bedPending) {
@@ -369,7 +422,7 @@
 				} else {
 					await walk(
 						randomFloorPoint(at, (p) => free(p) && walkable(at, p, free)),
-						alive
+						() => alive() && !sleepy
 					);
 				}
 				await nap(sitting ? rand(2000, 4500) : rand(700, 2200));
@@ -390,11 +443,11 @@
 	<div bind:this={hopper} class="hopper h-full w-full">
 		<div
 			bind:this={body}
-			class={['body relative h-full w-full', !busy && 'idle']}
+			class={['body relative h-full w-full', !busy && (asleep ? 'snooze' : 'idle')]}
 			style:--face={face}
 		>
 			<img src={spot.url} alt="" draggable="false" class="h-full w-full max-w-none" />
-			{#if (blinking || happy) && eyes}
+			{#if (blinking || happy || asleep) && eyes}
 				<svg
 					class="absolute inset-0 h-full w-full"
 					viewBox="0 0 {eyes.w} {eyes.h}"
@@ -417,6 +470,24 @@
 		</div>
 	</div>
 </div>
+{#if asleep && !busy}
+	<!-- little z's drifting up from Mochi's head, above the night (they're light themselves) -->
+	{@const b = spot.box}
+	<svg
+		class="zzz pointer-events-none absolute"
+		style:left={pctX(b.x + b.w * 0.5)}
+		style:top={pctY(b.y - b.h * 0.45)}
+		style:width={pctX(b.w * 0.7)}
+		style:height={pctY(b.h * 0.7)}
+		viewBox="0 0 60 60"
+		aria-hidden="true"
+		transition:fade={{ duration: 300 }}
+	>
+		{#each [0, 1, 2] as i (i)}
+			<text x="6" y="54" style:--i={i} font-size={13 + i * 3}>z</text>
+		{/each}
+	</svg>
+{/if}
 
 <style>
 	.mochi,
@@ -440,9 +511,57 @@
 			transform: scale(calc(var(--face) * 1.04), 0.96);
 		}
 	}
+	/* asleep: slower, deeper breaths */
+	.snooze {
+		animation: snooze 3.8s ease-in-out infinite;
+	}
+	@keyframes snooze {
+		50% {
+			transform: scale(calc(var(--face) * 1.06), 0.93);
+		}
+	}
+	.zzz {
+		z-index: 99996;
+		overflow: visible;
+	}
+	.zzz text {
+		font-family: var(--font-heading);
+		font-weight: 600;
+		fill: #fffdf8;
+		stroke: #3b2418;
+		stroke-width: 1.6px;
+		paint-order: stroke;
+		opacity: 0;
+		transform-box: fill-box;
+		transform-origin: 50% 50%;
+		animation: zzz 3s ease-out calc(var(--i) * 1s) infinite;
+	}
+	@keyframes zzz {
+		0% {
+			opacity: 0;
+			transform: translate(0, 0) scale(0.6);
+		}
+		20% {
+			opacity: 1;
+		}
+		70% {
+			opacity: 0.9;
+		}
+		100% {
+			opacity: 0;
+			transform: translate(26px, -40px) scale(1.15);
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.idle {
+		.idle,
+		.snooze {
 			animation: none;
+		}
+		/* still z's, one above the other */
+		.zzz text {
+			animation: none;
+			opacity: 1;
+			transform: translate(calc(var(--i) * 12px), calc(var(--i) * -16px));
 		}
 	}
 </style>

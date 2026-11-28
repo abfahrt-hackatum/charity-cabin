@@ -8,14 +8,18 @@
 		boxStyle,
 		mochiLayer,
 		BED_ID,
+		LEFT_WALL_SKEW,
+		LIGHT_SWITCH,
 		type Box,
 		type Layer,
 		type RoomFx
 	} from '#lib/cabin/canvas.js';
 	import { tick, untrack } from 'svelte';
+	import { scale } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from './Glimmer.svelte';
 	import Mochi from './Mochi.svelte';
+	import NightLight from './NightLight.svelte';
 	import UpgradeBadge from './UpgradeBadge.svelte';
 	import Vinyl from './Vinyl.svelte';
 	import ZoomPan from './ZoomPan.svelte';
@@ -30,7 +34,9 @@
 		selected = null,
 		budget,
 		fx = null,
-		initialZoom = 1.4
+		initialZoom = 1.4,
+		night = false,
+		onlightswitch
 	}: {
 		/** Item layers to draw (any order; sorted by z). */
 		layers: Layer[];
@@ -52,6 +58,10 @@
 		fx?: RoomFx | null;
 		/** Zoomable view: zoom level to start at (1 = whole room). */
 		initialZoom?: number;
+		/** Night: the room is dark, lit warmly by the fireplace, lamps and candle. */
+		night?: boolean;
+		/** Tap on the light switch on the wall (shown only with this): turns the room lights on / off. */
+		onlightswitch?: () => void;
 	} = $props();
 
 	// --- placement / upgrade animation ---
@@ -148,6 +158,9 @@
 			(l) => l.upgrade?.next?.ready && (budget == null || l.upgrade.next.cost <= budget)
 		)
 	);
+
+	/** Night fades in and out (instantly with prefers-reduced-motion). */
+	const nightFade = $derived(prefersReducedMotion.current ? 0 : 700);
 
 	/** Mochi (taps on it make it bounce instead of selecting an item). */
 	let mochiRef = $state<{ tapAt: (x: number, y: number) => boolean }>();
@@ -283,8 +296,116 @@
 		<Mochi
 			bind:this={mochiRef}
 			{layers}
+			sleepy={night}
 			bedArriving={celebrate?.fx.kind === 'place' && celebrate.fx.id === BED_ID && !celebrate.play}
 		/>
+		{#if night}
+			<NightLight {layers} {imgs} duration={nightFade} />
+		{/if}
+		{#if onlightswitch}
+			{@const sw = LIGHT_SWITCH}
+			<!-- the light switch on the wall: raised end of the rocker at the top = lights on -->
+			<div
+				class="light-switch absolute"
+				style={boxStyle(sw)}
+				style:transform="skewY({LEFT_WALL_SKEW}rad)"
+			>
+				<!-- drawn in the wall's plane: depth goes down-right (towards the room), so the
+				     plate's top and left edges show, like the fireplace's -->
+				<svg viewBox="0 0 38 58" class="h-full w-full overflow-visible" aria-hidden="true">
+					<rect x="5" y="6" width="30" height="48" rx="7" fill="#8b5a36" opacity="0.1" />
+					<!-- plate thickness -->
+					<rect
+						x="2"
+						y="2"
+						width="28"
+						height="46"
+						rx="6"
+						fill="#ddb991"
+						stroke="#b98a62"
+						stroke-width="1.6"
+					/>
+					{#each [1, 2, 3] as d (d)}
+						<rect x={2 + d} y={2 + d} width="28" height="46" rx="6" fill="#ddb991" />
+					{/each}
+					<!-- front of the plate, with a little light on its top edge -->
+					<rect
+						x="6"
+						y="6"
+						width="28"
+						height="46"
+						rx="6"
+						fill="#fbe9d4"
+						stroke="#b98a62"
+						stroke-width="1.6"
+					/>
+					<path d="M10 7.6h20" stroke="#fffaf2" stroke-width="1.2" stroke-linecap="round" />
+					<!-- recess for the rocker -->
+					<rect
+						x="13"
+						y="17"
+						width="14"
+						height="24"
+						rx="3"
+						fill="#d4ad82"
+						stroke="#b98a62"
+						stroke-width="1.3"
+					/>
+					<!-- the rocker: a small block standing out of the recess -->
+					{#each [1, 2] as d (d)}
+						<rect x={13.6 + d} y={17.6 + d} width="12.8" height="22.8" rx="2.6" fill="#e6c49b" />
+					{/each}
+					<!-- its raised end catches the light: top when on, bottom when off -->
+					<rect
+						class="rocker-face"
+						x="16.6"
+						y="20.6"
+						width="12.8"
+						height="11.4"
+						rx="2.2"
+						style:fill={night ? '#ecd0aa' : '#fffaf2'}
+					/>
+					<rect
+						class="rocker-face"
+						x="16.6"
+						y="32"
+						width="12.8"
+						height="11.4"
+						rx="2.2"
+						style:fill={night ? '#fffaf2' : '#ecd0aa'}
+					/>
+					<rect
+						x="16.6"
+						y="20.6"
+						width="12.8"
+						height="22.8"
+						rx="2.6"
+						fill="none"
+						stroke="#b98a62"
+						stroke-width="1.2"
+					/>
+					<path d="M17.4 32h11.2" stroke="#c9a27c" stroke-width="1" />
+				</svg>
+				<!-- a larger tap target than the small plate (ZoomPan leaves taps on buttons alone) -->
+				<button
+					type="button"
+					role="switch"
+					aria-checked={!night}
+					aria-label="Room lights"
+					class="absolute -inset-x-[60%] -inset-y-[30%] cursor-pointer rounded-[30%] focus-visible:outline-4 focus-visible:outline-clay"
+					onclick={onlightswitch}
+				></button>
+			</div>
+			{#if night}
+				<!-- small amber indicator so the switch can be found in the dark -->
+				<span
+					class="switch-glow pointer-events-none absolute"
+					style:left={pctX(sw.x + 23)}
+					style:top={pctY(sw.y + 36)}
+					transition:scale={{ duration: nightFade, start: 0.4 }}
+				></span>
+			{/if}
+		{/if}
 		{#if outline}
 			<div
 				class="pointer-events-none absolute z-[100000] animate-pulse rounded-[1%] border-clay"
@@ -624,7 +745,27 @@
 	:global([data-gliding]) .upgrade-badge {
 		opacity: 0;
 	}
+	/* --- light switch --- */
+	.light-switch {
+		z-index: 2;
+		transform-origin: 50% 50%;
+	}
+	.rocker-face {
+		transition: fill 140ms ease-out;
+	}
+	.switch-glow {
+		z-index: 99995;
+		width: 0.3%;
+		height: 0.29%;
+		border-radius: 50%;
+		transform: translate(-50%, -50%);
+		background: #f2b544;
+		box-shadow: 0 0 6px 2px rgb(242 181 68 / 0.7);
+	}
 	@media (prefers-reduced-motion: reduce) {
+		.rocker-face {
+			transition: none;
+		}
 		.fx,
 		.fx-burst {
 			display: none;

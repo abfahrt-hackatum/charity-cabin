@@ -120,6 +120,33 @@
 	/** Wide screens show the whole room (the mobile view starts zoomed in). */
 	const wide = new MediaQuery('min-width: 768px');
 
+	/**
+	 * Night: the light switch on the wall turns the room lights off, leaving the fireplace and
+	 * lamps (remembered per browser).
+	 */
+	const NIGHT_KEY = 'cabin-night';
+	let night = $state(false);
+	onMount(() => {
+		try {
+			night = localStorage.getItem(NIGHT_KEY) === '1';
+		} catch {
+			// storage blocked: start in day mode
+		}
+	});
+	// the whole page goes dark with the room (also beside the mobile column)
+	$effect(() => {
+		document.documentElement.classList.toggle('night', night);
+		return () => document.documentElement.classList.remove('night');
+	});
+	function toggleNight() {
+		night = !night;
+		try {
+			localStorage.setItem(NIGHT_KEY, night ? '1' : '0');
+		} catch {
+			// not remembered, still switched
+		}
+	}
+
 	const actions: { href: string; label: string; icon: IconName }[] = [
 		{ href: resolve('/(app)/shop'), label: 'Shop', icon: 'bag' },
 		{ href: resolve('/(app)/impact'), label: 'Impact', icon: 'heart' },
@@ -130,7 +157,12 @@
 <svelte:head><title>Your cabin · Charity Cabin</title></svelte:head>
 
 <!-- on wide screens the room leaves the mobile column and fills the window -->
-<main class="relative h-dvh overflow-hidden md:fixed md:inset-0">
+<main
+	class={[
+		'relative h-dvh overflow-hidden transition-colors duration-700 motion-reduce:transition-none md:fixed md:inset-0',
+		night && 'bg-night'
+	]}
+>
 	<Room
 		layers={data.layers}
 		zoomable
@@ -140,6 +172,8 @@
 		selected={selectedId}
 		budget={balance}
 		{fx}
+		{night}
+		onlightswitch={toggleNight}
 	/>
 
 	<header
