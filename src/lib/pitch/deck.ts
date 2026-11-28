@@ -41,7 +41,7 @@ export const SLIDES: Slide[] = [
 		phone: { spot: 'hero', target: { who: 'maxed', to: '/room' } },
 		notes: [
 			'Hi, we are … and this is Charity Cabin.',
-			'An app that makes giving every month feel like coming home to your own cozy cabin.'
+			'You donate to real charities every month, every euro helps you build your own cozy cabin, and you see the impact you create.'
 		]
 	},
 	{
@@ -54,7 +54,7 @@ export const SLIDES: Slide[] = [
 			'Picture a disaster relief NGO. Every month they need a certain budget, and regular donations stay below it.',
 			'[next] Then an earthquake hits. Donations explode, everyone wants to help.',
 			'[next] Two weeks later the news moves on. Donations fall, even below where they were.',
-			'[next] You cannot hire staff or plan rebuilding with spikes. NGOs need income they can plan on.'
+			'[next] You cannot hire staff or plan rebuilding with spikes. NGOs need monthly donors they can plan with.'
 		]
 	},
 	{
@@ -65,7 +65,7 @@ export const SLIDES: Slide[] = [
 		phone: { spot: 'hidden' },
 		notes: [
 			'Monthly donations solve this. But a standing order is boring, so people do not stick with it.',
-			'Charity Cabin makes it fun: give monthly, collect Glimmers every day, build your cabin, and see what your money does.'
+			'Charity Cabin turns it into a cozy game: every euro you give becomes a Glimmer, our in-app coin. Spend Glimmers on your cabin, and see what your money does for the NGOs.'
 		]
 	},
 	{
@@ -92,10 +92,10 @@ export const SLIDES: Slide[] = [
 			interlude: '4 months later'
 		},
 		notes: [
-			'Fast forward four months of giving.',
+			'Fast forward four months of giving. The longer you give, the cozier your cabin gets.',
 			'Every day new Glimmers drip in: collect them.',
-			'[tap the plus on the fireplace] Spend them on upgrades: the fireplace gets cozier.',
-			'[shop] Stay loyal and NGOs unlock exclusive items: WWF just unlocked this jungle plant. Buy it, and it shows up right in the room.'
+			'[tap the plus on the bed] Spend them on upgrades: the bed gets cozier.',
+			'[tap the WWF callout at the shop] Stay loyal and NGOs unlock exclusive items: after five months, WWF just unlocked this jungle plant. Buy it, and it shows up right in the room.'
 		]
 	},
 	{
@@ -105,8 +105,8 @@ export const SLIDES: Slide[] = [
 		steps: 0,
 		phone: { spot: 'left', target: { who: 'demo', to: '/impact' } },
 		notes: [
-			'And it is not just a game. Here is what my money did: in total and per NGO.',
-			'[scroll] What it actually funds, like meals or school days, from the NGOs’ own figures.',
+			'But this is more than a game. Here is my own impact: what I gave, in total and per NGO.',
+			'[scroll] And what it made happen, like new stem cell donors registered, based on the NGOs’ own figures.',
 			'[scroll] And news straight from the NGOs I support.'
 		]
 	},

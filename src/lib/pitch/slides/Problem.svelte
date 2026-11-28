@@ -6,11 +6,12 @@
 
 	let { step }: { step: number } = $props();
 
+	/** One sentence per line, so no line ends on a stray word. */
 	const HEADLINES = [
-		'A relief NGO needs a steady budget. Donations fall short.',
-		'Then an earthquake hits. Donations skyrocket.',
-		'Weeks later, the news moves on. Donations drop even lower.',
-		'Spikes can’t pay salaries. NGOs need income they can plan.'
+		['A relief NGO needs a steady budget.', 'Donations fall short.'],
+		['Then an earthquake hits.', 'Donations skyrocket.'],
+		['Weeks later, the news moves on.', 'Donations drop even lower.'],
+		['Spikes can’t pay salaries.', 'NGOs need monthly donors.']
 	];
 </script>
 
@@ -23,20 +24,22 @@
 				in:rise={{ y: 24, duration: 600 }}
 				out:fade={{ duration: prefersReducedMotion.current ? 0 : 150 }}
 			>
-				{HEADLINES[Math.min(step, HEADLINES.length - 1)]}
+				{#each HEADLINES[Math.min(step, HEADLINES.length - 1)] as line (line)}
+					<span class="block">{line}</span>
+				{/each}
 			</h2>
 		{/key}
 	</div>
 </div>
 
-<div class="absolute top-[410px] left-[140px] w-[1640px]" in:rise={{ delay: 150 }}>
+<div class="absolute top-[390px] left-[140px] w-[1640px]" in:rise={{ delay: 150 }}>
 	<!-- the earthquake step shakes the chart while the spike shoots up -->
 	<div class:quake={step === 1}>
 		<DonationChart {step} />
 	</div>
 </div>
 
-<p class="absolute right-[140px] bottom-[44px] text-[24px] font-bold text-caramel">
+<p class="absolute right-[140px] bottom-[40px] text-[28px] font-bold text-caramel">
 	Illustrative example
 </p>
 

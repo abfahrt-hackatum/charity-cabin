@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, max, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, max, sql, sum } from 'drizzle-orm';
 import {
 	clock,
 	DAY_MS,
@@ -141,23 +141,6 @@ export async function monthsPerNgo(userId: string) {
  */
 export const newsSeenSince = (user: User) =>
 	user.newsSeenAt ?? new Date(user.createdAt.getTime() - 7 * DAY_MS);
-
-/** News posts from the donor's current and past NGOs since they last opened the impact page. */
-export async function unreadNewsCount(user: User): Promise<number> {
-	const [allocs, months] = await Promise.all([getAllocations(user.id), monthsPerNgo(user.id)]);
-	const ngoIds = [...new Set([...allocs.map((a) => a.ngoId), ...months.keys()])];
-	if (!ngoIds.length) return 0;
-	const [{ n }] = await db
-		.select({ n: count() })
-		.from(schema.newsPost)
-		.where(
-			and(
-				inArray(schema.newsPost.ngoId, ngoIds),
-				gt(schema.newsPost.createdAt, newsSeenSince(user))
-			)
-		);
-	return n;
-}
 
 /** Room contents: placed items keyed by slot. */
 export async function getOwnedItems(userId: string) {
