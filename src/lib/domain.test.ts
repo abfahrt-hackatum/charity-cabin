@@ -7,6 +7,7 @@ import {
 	normalisePercents,
 	pickOffers,
 	displayProgress,
+	signupBonus,
 	maxLevel,
 	upgradeCost,
 	upgradeState,
@@ -206,5 +207,15 @@ describe('displayProgress', () => {
 		expect(displayProgress(0.25) - displayProgress(0)).toBeGreaterThan(
 			displayProgress(0.75) - displayProgress(0.5)
 		);
+	});
+});
+
+describe('signupBonus', () => {
+	it('gives the first monthly amount when giving starts', () => {
+		expect(signupBonus({ subscriptionStart: null, signupBonus: 0 }, 20)).toBe(20);
+	});
+	it('is granted only once', () => {
+		expect(signupBonus({ subscriptionStart: null, signupBonus: 20 }, 50)).toBe(20);
+		expect(signupBonus({ subscriptionStart: new Date(), signupBonus: 0 }, 50)).toBe(0);
 	});
 });

@@ -77,7 +77,9 @@ export async function getWallet(user: User) {
 		.select({ spent: sum(schema.ownedItem.pricePaid).mapWith(Number) })
 		.from(schema.ownedItem)
 		.where(eq(schema.ownedItem.userId, user.id));
-	const earned = c ? earnedTokens(new Map(byMonth.map((r) => [r.month, r.cents])), c) : 0;
+	// monthly payouts plus the one-time welcome gift
+	const earned =
+		(c ? earnedTokens(new Map(byMonth.map((r) => [r.month, r.cents])), c) : 0) + user.signupBonus;
 	return { earned, ...wallet({ earned, collected: user.tokensCollected, spent: spent ?? 0 }) };
 }
 

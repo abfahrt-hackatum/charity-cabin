@@ -74,6 +74,10 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
 - 1 € donated = 1 token.
 - Tokens are distributed gradually throughout the month in daily increments.
 - Tokens serve as the in-app currency for purchasing decorative assets.
+- **Welcome gift (signup bonus):** when a user starts giving, they get a one-time gift of as many
+  glimmers as their first monthly amount, so they have something to spend right away. It comes on
+  top of the first month's payouts (it does not replace them) and is collected with the Collect
+  button like daily glimmers.
 
 ### Charity Cabin
 
@@ -143,6 +147,7 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Auth:** simple email/password auth (PBKDF2 via Web Crypto, session token in an httpOnly cookie, hashed in DB). Roles: `donor` and `ngo` (NGO accounts are linked to one NGO).
 - **Payments:** Stripe Checkout in subscription mode (`src/lib/server/payments.ts`). One subscription per donor with an inline `price_data` item, so any whole-euro amount works. Onboarding saves the choices and sends the donor to Checkout; `/payments/return` verifies the session, starts the gift and records the first invoice. In Settings, a new amount is never charged silently: the donor first sees a confirmation (old → new amount, next payment date), then the running subscription is updated with `proration_behavior: 'none'` (applies from the next payment) using our own product `charity_cabin_gift` (created on first use); donors without a subscription go through Checkout. The webhook `/payments/webhook` handles `invoice.paid` (one donation month per invoice, idempotent via `donation.stripe_invoice_id`), `checkout.session.completed` and `customer.subscription.deleted`. Without the `STRIPE_SECRET_KEY` secret, payments are mocked (staging); with the var `PAYMENTS_SKIPPABLE = "true"` a "Skip payment (demo)" button is shown. The NGO split is not sent to Stripe: Charity Cabin collects one amount and splits it internally.
 - **Donation rows:** Stripe donors (with `stripe_customer_id`) get them from paid invoices only. Mocked/skipped donors get them simulated from the virtual clock (`syncDonations`). Demo time controls ("skip day" / "skip month") shift a per-user virtual clock so token drips and loyalty milestones can be shown live in the pitch.
+- **Signup bonus:** `user.signup_bonus` stores the welcome gift (= first monthly amount); it is set once when the subscription first starts (mocked: onboarding; Stripe: after the paid checkout, `activateFromSession`) and counts as earned tokens in the wallet (`signupBonus` in `src/lib/domain.ts`).
 - **Tokens:** 1 € = 1 token, dripped daily over a 30-day month. Accrued tokens are collected via a daily "collect" button (daily reward moment). Balance = collected − spent. Collected glimmers fly from the Collect button into the balance pill, which counts up; the room's balance glimmer breathes and twinkles (all off with prefers-reduced-motion).
 - **Placement:** every item has its own fixed spot, defined by where its artwork is drawn on the canvas. Items never replace each other; everything a user owns is shown. Items may overlap and are stacked by an explicit per-item `z` (higher = in front). Suggested z: wall items `0 + bottom y`, rugs `5000 + bottom y`, standing items `10000 + bottom y`; an item resting on another one (`parent_id`) gets the parent's z + 1 and is only offered once the parent is owned. No "+" placeholders.
 - **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).

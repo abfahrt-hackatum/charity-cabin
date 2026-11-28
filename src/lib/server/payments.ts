@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { eq, max } from 'drizzle-orm';
 import Stripe from 'stripe';
-import { splitDonation, virtualNow } from '#lib/domain.js';
+import { splitDonation, virtualNow, signupBonus } from '#lib/domain.js';
 import { getAllocations, userClock } from './account';
 import { db, schema } from './db';
 import type { User } from './db/schema';
@@ -114,7 +114,9 @@ async function activateFromSession(session: Stripe.Checkout.Session) {
 		monthlyAmount: amount,
 		stripeCustomerId: customerId,
 		stripeSubscriptionId: subscriptionId,
-		subscriptionStart: user.subscriptionStart ?? new Date(virtualNow(user.timeOffsetDays))
+		subscriptionStart: user.subscriptionStart ?? new Date(virtualNow(user.timeOffsetDays)),
+		// welcome gift the first time giving starts (only after a successful payment)
+		signupBonus: signupBonus(user, amount)
 	};
 	await db.update(schema.user).set(changes).where(eq(schema.user.id, user.id));
 

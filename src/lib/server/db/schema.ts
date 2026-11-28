@@ -57,6 +57,8 @@ export const user = sqliteTable('user', {
 	timeOffsetDays: integer('time_offset_days').notNull().default(0),
 	/** Tokens moved from "accrued" into the wallet via the daily collect button. */
 	tokensCollected: integer('tokens_collected').notNull().default(0),
+	/** Welcome gift in tokens (= first monthly amount), granted once when giving starts. */
+	signupBonus: integer('signup_bonus').notNull().default(0),
 	/** Stripe customer / subscription (null when payments are mocked or skipped). */
 	stripeCustomerId: text('stripe_customer_id'),
 	stripeSubscriptionId: text('stripe_subscription_id'),

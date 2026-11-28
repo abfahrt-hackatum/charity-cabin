@@ -11,6 +11,7 @@ export const load: LayoutServerLoad = async ({ locals, depends }) => {
 		user: {
 			name: user.name,
 			monthlyAmount: user.monthlyAmount,
+			signupBonus: user.signupBonus,
 			timeOffsetDays: user.timeOffsetDays
 		},
 		clock: userClock(user),

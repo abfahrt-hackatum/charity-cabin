@@ -22,6 +22,13 @@
       "when": 1795863549904,
       "tag": "0005_upgrades",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795869077191,
+      "tag": "0006_signup_bonus",
+      "breakpoints": true
     }
   ]
 }

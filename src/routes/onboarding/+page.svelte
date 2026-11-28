@@ -295,9 +295,8 @@
 			<Button block onclick={() => (step = 3)}>Continue</Button>
 		{:else}
 			<p class="mb-3 text-center text-sm text-mocha">
-				{monthly} glimmers a month · {data.payments.enabled
-					? 'secure payment with Stripe'
-					: 'demo, no real payment'}
+				Welcome gift: {monthly} glimmers right away, then {monthly} glimmers a month ·
+				{data.payments.enabled ? 'secure payment with Stripe' : 'demo, no real payment'}
 			</p>
 			<form
 				method="POST"

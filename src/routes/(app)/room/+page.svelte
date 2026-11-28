@@ -86,7 +86,12 @@
 			highlight = item.id;
 			showToast(`${item.name} is now in your cabin`, 4000);
 		} else if (params.has('welcome')) {
-			showToast('Welcome! Mochi just moved in. Collect your first glimmers below.', 5000);
+			showToast(
+				data.user.signupBonus > 0
+					? `Welcome! Mochi just moved in and brought you a gift of ${glimmers(data.user.signupBonus)}. Collect it below.`
+					: 'Welcome! Mochi just moved in. Collect your first glimmers below.',
+				6000
+			);
 		}
 		if (placed || params.has('welcome'))
 			void goto(resolve('/(app)/room'), { state: page.state, shallow: true, replace: true });

@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { asc, eq, inArray } from 'drizzle-orm';
-import { normalisePercents, virtualNow } from '#lib/domain.js';
+import { normalisePercents, virtualNow, signupBonus } from '#lib/domain.js';
 import { syncDonations } from '#lib/server/account.js';
 import { db, schema } from '#lib/server/db/index.js';
 import { CHECKOUT_ORIGIN, paymentConfig, startCheckout } from '#lib/server/payments.js';
@@ -57,7 +57,12 @@ export const actions = {
 			db.insert(schema.allocation).values(allocations),
 			db
 				.update(schema.user)
-				.set({ monthlyAmount: amount, subscriptionStart: start })
+				.set({
+					monthlyAmount: amount,
+					subscriptionStart: start,
+					// welcome gift once giving starts (with Stripe: after payment, see payments.ts)
+					...(start ? { signupBonus: signupBonus(user, amount) } : {})
+				})
 				.where(eq(schema.user.id, user.id))
 		]);
 		if (pay) {

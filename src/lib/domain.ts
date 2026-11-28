@@ -234,3 +234,17 @@ export function displayProgress(progress: number, base = 0.06, almost = 0.97): n
 	const eased = 1 - (1 - p) ** 2;
 	return Math.min(almost, base + (1 - base) * eased);
 }
+
+// ---- Signup bonus ----
+
+/**
+ * Welcome gift when giving starts for the first time: as many glimmers as the first monthly
+ * amount, on top of the monthly payouts (it does not replace them). Never granted twice.
+ */
+export function signupBonus(
+	user: { subscriptionStart: unknown; signupBonus: number },
+	monthlyAmount: number
+): number {
+	if (user.signupBonus > 0 || user.subscriptionStart) return user.signupBonus;
+	return Math.max(0, Math.round(monthlyAmount));
+}
