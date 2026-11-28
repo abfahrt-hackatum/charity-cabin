@@ -1,16 +1,22 @@
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import demoResetSql from '../../../scripts/demo-reset.sql?raw';
+import maxedResetSql from '../../../scripts/maxed-reset.sql?raw';
 import { db, schema } from './db';
 import { hashPassword } from './password';
 import { paymentConfig } from './payments';
 
 /**
  * Pitch deck helpers (/pitch). The deck's phone is a live iframe of the app; it switches between
- * two demo accounts ("personas"): a fresh one that goes through onboarding, and the furnished
- * demo account from scripts/demo-reset.sql. Only available where payments are skippable (demo).
+ * three demo accounts ("personas"), each reset to its state whenever the phone switches to it:
+ *  * `maxed`: every item at its top level, 13 months in (first and last slide, maxed-reset.sql);
+ *  * `fresh`: just registered, goes through onboarding;
+ *  * `demo`: demo@charitycabin.app, 4 months in, half furnished (demo-reset.sql).
+ * Only available where payments are skippable (demo).
  */
-export const PERSONAS = { demo: 'demo-donor', fresh: 'pitch-fresh' } as const;
+export const PERSONAS = { maxed: 'pitch-maxed', fresh: 'pitch-fresh', demo: 'demo-donor' } as const;
+export type Persona = keyof typeof PERSONAS;
+export const isPersona = (who: string | null): who is Persona => !!who && who in PERSONAS;
 
 export const pitchEnabled = () => paymentConfig().skippable;
 
@@ -59,9 +65,9 @@ export async function resetFreshPersona() {
 	]);
 }
 
-/** Runs scripts/demo-reset.sql (the same file as `npm run demo:reset`), so both stay in sync. */
-export async function resetDemoPersona() {
-	const statements = demoResetSql
+/** Runs a reset script (the same files as `npm run demo:reset`), so both stay in sync. */
+async function runSql(sql: string) {
+	const statements = sql
 		.split('\n')
 		.filter((line) => !line.trim().startsWith('--'))
 		.join('\n')
@@ -69,4 +75,10 @@ export async function resetDemoPersona() {
 		.map((s) => s.trim())
 		.filter(Boolean);
 	await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
+}
+
+/** Puts a persona back into its pitch state. */
+export function resetPersona(who: Persona) {
+	if (who === 'fresh') return resetFreshPersona();
+	return runSql(who === 'maxed' ? maxedResetSql : demoResetSql);
 }

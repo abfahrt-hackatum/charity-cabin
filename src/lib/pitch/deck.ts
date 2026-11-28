@@ -6,8 +6,11 @@
 /** Where the phone sits on the 1920 × 1080 stage. */
 export type PhoneSpot = 'hero' | 'left' | 'hidden';
 
-/** What the phone opens: a demo persona (see src/lib/server/pitch.ts) and a page of the app. */
-export type PhoneTarget = { who: 'demo' | 'fresh'; to: string };
+/**
+ * What the phone opens: a demo persona (see src/lib/server/pitch.ts) and a page of the app.
+ * `maxed` = everything bought and upgraded, `fresh` = onboarding, `demo` = 4 months in.
+ */
+export type PhoneTarget = { who: 'maxed' | 'fresh' | 'demo'; to: string };
 
 export type SlideId = 'intro' | 'problem' | 'solution' | 'onboarding' | 'later' | 'impact' | 'end';
 
@@ -35,7 +38,7 @@ export const SLIDES: Slide[] = [
 		title: 'Charity Cabin',
 		seconds: 12,
 		steps: 0,
-		phone: { spot: 'hero', target: { who: 'demo', to: '/room' } },
+		phone: { spot: 'hero', target: { who: 'maxed', to: '/room' } },
 		notes: [
 			'Hi, we are … and this is Charity Cabin.',
 			'An app that makes giving every month feel like coming home to your own cozy cabin.'
@@ -112,7 +115,7 @@ export const SLIDES: Slide[] = [
 		title: 'Thank you',
 		seconds: 10,
 		steps: 0,
-		phone: { spot: 'hero', target: { who: 'demo', to: '/room' } },
+		phone: { spot: 'hero', target: { who: 'maxed', to: '/room' } },
 		notes: [
 			'Charity Cabin: steady income for NGOs, a cozy ritual for donors.',
 			'Build your cabin today. Thank you!'

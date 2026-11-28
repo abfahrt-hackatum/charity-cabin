@@ -6,8 +6,11 @@ picks up app changes automatically.
 - `deck.ts`: outline (order, timing, speaker notes, which page the phone shows per slide).
 - `slides/`: one component per slide. `LiveSteps` is the text next to the live phone; its items
   highlight to follow the page / onboarding step the phone is on.
-- `Phone.svelte`: phone frame with an iframe of the app (`/pitch/as?who=…` signs it in as a demo
-  persona: `fresh` = reset, starts onboarding; `demo` = furnished `demo@charitycabin.app`).
+- `Phone.svelte`: phone frame with an iframe of the app. `/pitch/as?who=…` resets a demo persona
+  and signs the phone in as it, so each part of the pitch always starts from the same state:
+  `maxed` = every item bought and upgraded, 13 months in (first and last slide,
+  `scripts/maxed-reset.sql`); `fresh` = just registered, goes through onboarding; `demo` =
+  `demo@charitycabin.app`, 4 months in, half furnished (`scripts/demo-reset.sql`).
 - `DonationChart.svelte`: the illustrative "earthquake spike" chart on the problem slide.
 - Server: `src/lib/server/pitch.ts`, `src/routes/pitch/{as,reset}`. Only where payments are
   skippable (demo/staging), otherwise the phone shows a note.
@@ -31,7 +34,7 @@ returning to the room after buying keeps "Shop" ticked. Renaming a heading the d
 (`Supporter rewards`, `What your gift does`, `News…`) needs the same change in
 `routes/pitch/+page.svelte`.
 
-Rehearsing spends the demo account's glimmers and empties its shop: **Reset demo accounts**
-right before the real run.
+Each persona is reset whenever the phone switches to it (moving between slides of the same
+persona keeps its progress). **Reset demo accounts** in the speaker view resets all three.
 
 Fallback: record the demo once (screen recording) in case the venue network fails.
