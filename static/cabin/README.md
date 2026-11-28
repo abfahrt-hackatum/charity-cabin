@@ -38,6 +38,13 @@ roughly the same place. If it moves, re-measure its box and z (see below).
 | `manifest.json`        | Kind and parent of the demo items (input for measuring) |
 | `logo.svg`, `hero.svg` | App logo and the login illustration                     |
 
+## Vinyls on the record player
+
+The record player (`record-player`) plays NGO-branded vinyls. A vinyl isn't an image layer: it is
+drawn in code (`Vinyl.svelte`, and `drawVinyl` in the share card) from the NGO's colour and logo,
+squashed into the player's platter ellipse `PLATTER` in `src/lib/cabin/canvas.ts`
+(centre 910, 787.6; radii 34 × 20). If the record player art moves, update `PLATTER`.
+
 ## Upgrade levels
 
 Items can be upgraded twice. Each level is its own full-canvas layer at the **same spot**

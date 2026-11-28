@@ -113,6 +113,19 @@ Charity Cabin is an app that gamifies recurring donations by allowing users to b
   toast as after a purchase confirms it.
 - Upgrades are purely cosmetic (new art per level).
 
+### Record player and vinyls
+
+- Tapping the record player in the room opens its upgrade sheet, which links to the fullscreen
+  **record player page** (`/record-player`): the player with the vinyl on it, a **Vinyl store** tab
+  and a **My vinyls** tab.
+- The vinyl store is separate from the shop (no room assets there). It reuses the shop's carousel
+  cards and `ItemSheet` and offers one NGO-branded vinyl per NGO the donor currently supports.
+- Buying ("Buy") adds the vinyl to **My vinyls**: the page switches to that tab, highlights
+  it and a toast confirms. Choosing a vinyl there ("Put on the player") puts it on the player and
+  returns to the room: the player glows and a toast confirms. The vinyl is drawn in
+  the NGO's colour with its logo on the label and spins slowly on the player (static with
+  prefers-reduced-motion). No audio.
+
 ### Navigation
 
 - No bottom navigation bar. On the room screen, Shop, Impact and Settings are floating round icons.
@@ -156,6 +169,7 @@ Transform one-time donors into long-term supporters by making recurring donation
 - **Room view:** canvas 2000 × 2000 px with a large room; fullscreen with pinch/wheel/drag/double-tap zoom (1× = whole room, starts at 1.4×, max 4×).
 - **Shop:** carousel of 5 offers per user: available items (not owned, loyalty-unlocked, parent owned), unlocked NGO exclusives first, then a stable per-user order (`pickOffers` in `src/lib/domain.ts`); if none of the 5 is affordable, the last slot goes to the next affordable item; buying refills from the same order. Spending uses `wallet.spendable` (balance + uncollected); `walletForSpending` collects first when needed. Buy → `/room?placed=<id>` → glow + auto-zoom on the item + toast.
 - **Demo:** where payments are skippable, Settings has a "+1 day / +1 month" time machine. `npm run demo:reset` (or `demo:reset:remote`) puts `demo@charitycabin.app` into a pitch-ready state (€150/month, month 4, furnished room, 5-month exclusives unlock on the next "+1 month"); see `scripts/demo-reset.sql`.
+- **Vinyls:** `vinyl` (one per NGO, seeded in `drizzle/0008_vinyls.sql`, not managed in the NGO studio), `owned_vinyl` (price_paid counts as spent glimmers in the wallet) and `user.vinyl_id` (the vinyl on the player). Store = active vinyls of NGOs with a share > 0 that the donor doesn't own (`getVinylShelf`). The disc is drawn in code (`Vinyl.svelte`, `VinylCover.svelte`, share card) on the platter spot `PLATTER` (`src/lib/cabin/canvas.ts`); the record player's room layer carries `vinyl`.
 - **Navigation:** room has floating Shop / Impact / Settings icons (no text labels); Share is a round icon in the Impact page header (`PageHeader` `action`) and `/share` goes back to Impact; sub-pages are fullscreen with a round back button top left (`PageHeader`).
 - **Sharing:** `/share` draws a 1080 × 1920 story card in the browser (`src/lib/cabin/shareCard.ts`, canvas): room snapshot on top, total donated, "regular giver since", months and NGOs below. Shared as a PNG via the Web Share API where supported, otherwise saved as a download. No public share links.
 - **NGOs:** use **real, recognizable NGOs**, at least one per cause (needed for the pitch). No political or religious organisations. Each NGO has a name, tagline, accent color and a square logo icon taken from its own website (`static/ngos/<id>.png|svg`, `ngo.logo_url`); the onboarding falls back to initials when there is no logo. Order within a cause via `ngo.sort` (the Amsterdam education NGOs come first).

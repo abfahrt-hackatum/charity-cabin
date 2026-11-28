@@ -15,12 +15,16 @@ UPDATE user SET
 	tokens_collected = 707,
 	stripe_customer_id = NULL,
 	stripe_subscription_id = NULL,
+	vinyl_id = NULL,
 	news_seen_at = (
 		SELECT created_at - 1 FROM news_post
 		WHERE ngo_id IN ('wwf', 'msf', 'unicef', 'tafel')
 		ORDER BY created_at DESC LIMIT 1 OFFSET 1
 	)
 WHERE id = 'demo-donor';
+
+-- no vinyls yet: the pitch buys one live in the vinyl store (15 glimmers each)
+DELETE FROM owned_vinyl WHERE user_id = 'demo-donor';
 
 DELETE FROM allocation WHERE user_id = 'demo-donor';
 INSERT INTO allocation (user_id, ngo_id, percent) VALUES

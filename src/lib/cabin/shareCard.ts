@@ -7,9 +7,11 @@ import {
 	MASCOT_BOX,
 	MASCOT_URL,
 	MASCOT_Z,
+	PLATTER,
 	ROOM_BASE_URL,
 	ROOM_BOX,
-	type Layer
+	type Layer,
+	type VinylArt
 } from './canvas';
 
 export const CARD_W = 1080;
@@ -102,6 +104,42 @@ const euro = (cents: number) =>
 		maximumFractionDigits: cents % 100 ? 2 : 0
 	}).format(cents / 100);
 
+/** A branded vinyl (as in Vinyl.svelte), squashed into the record player's platter ellipse. */
+function drawVinyl(
+	ctx: CanvasRenderingContext2D,
+	vinyl: VinylArt,
+	logo: HTMLImageElement | null,
+	cx: number,
+	cy: number,
+	r: number
+) {
+	const u = r / 50; // Vinyl.svelte draws on a 100-unit square
+	const circle = (radius: number) => {
+		ctx.beginPath();
+		ctx.arc(0, 0, radius * u, 0, Math.PI * 2);
+	};
+	ctx.save();
+	ctx.translate(cx, cy);
+	ctx.scale(1, PLATTER.ry / PLATTER.rx);
+	circle(48);
+	ctx.fillStyle = C.cocoa;
+	ctx.fill();
+	circle(20);
+	ctx.fillStyle = vinyl.color;
+	ctx.fill();
+	circle(14.5);
+	ctx.fillStyle = C.card;
+	ctx.fill();
+	if (logo) {
+		ctx.save();
+		circle(13);
+		ctx.clip();
+		ctx.drawImage(logo, -10.5 * u, -10.5 * u, 21 * u, 21 * u);
+		ctx.restore();
+	}
+	ctx.restore();
+}
+
 /** Shrinks the font until the text fits maxWidth. */
 function fitFont(
 	ctx: CanvasRenderingContext2D,
@@ -121,8 +159,10 @@ export async function renderShareCard(
 ): Promise<HTMLCanvasElement> {
 	const stack = [
 		...layers,
-		{ id: '__mascot', url: MASCOT_URL, name: 'Mochi', z: MASCOT_Z, box: MASCOT_BOX }
+		{ id: '__mascot', url: MASCOT_URL, name: 'Mochi', z: MASCOT_Z, box: MASCOT_BOX } as Layer
 	].sort((a, b) => a.z - b.z);
+	const vinyl = layers.find((l) => l.vinyl)?.vinyl ?? null;
+	const vinylLogo = vinyl?.logoUrl ? await loadImage(vinyl.logoUrl) : null;
 	const [base, ...imgs] = await Promise.all([
 		loadImage(ROOM_BASE_URL),
 		...stack.map((l) => loadImage(l.url)),
@@ -183,22 +223,36 @@ export async function renderShareCard(
 	ctx.clip();
 	ctx.fillStyle = C.card;
 	ctx.fillRect(fx, fy, fw, fh);
-	for (const img of [base, ...imgs]) {
-		if (!img) continue;
-		// layers are full-canvas images; scale in case an upload isn't exactly CANVAS px
-		const s = (img.naturalWidth || CANVAS) / CANVAS;
-		ctx.drawImage(
-			img,
-			ROOM_BOX.x * s,
-			ROOM_BOX.y * s,
-			ROOM_BOX.w * s,
-			ROOM_BOX.h * s,
-			fx,
-			fy,
-			fw,
-			fh
-		);
-	}
+	[base, ...imgs].forEach((img, i) => {
+		if (img) {
+			// layers are full-canvas images; scale in case an upload isn't exactly CANVAS px
+			const s = (img.naturalWidth || CANVAS) / CANVAS;
+			ctx.drawImage(
+				img,
+				ROOM_BOX.x * s,
+				ROOM_BOX.y * s,
+				ROOM_BOX.w * s,
+				ROOM_BOX.h * s,
+				fx,
+				fy,
+				fw,
+				fh
+			);
+		}
+		// the vinyl lies on the record player, right above it
+		const layer = i > 0 ? stack[i - 1] : undefined;
+		if (layer?.vinyl && vinyl) {
+			const k = fw / ROOM_BOX.w;
+			drawVinyl(
+				ctx,
+				vinyl,
+				vinylLogo,
+				fx + (PLATTER.cx - ROOM_BOX.x) * k,
+				fy + (PLATTER.cy - ROOM_BOX.y) * k,
+				PLATTER.rx * k
+			);
+		}
+	});
 	ctx.restore();
 	roundRect(ctx, fx, fy, fw, fh, 56);
 	ctx.lineWidth = 6;

@@ -18,12 +18,30 @@ export type Layer = {
 	upgrade?: import('#lib/domain.js').UpgradeState;
 	/** NGO loyalty items: where it comes from and what unlocked it. */
 	exclusive?: { ngoName: string; color: string; logoUrl: string | null; requiredMonths: number };
+	/** The record player: the vinyl lying on it, drawn on its platter. */
+	vinyl?: VinylArt | null;
 };
 /** A one-off room animation: an item was just placed, or upgraded (from its previous art). */
 export type RoomFx =
-	| { id: string; kind: 'place' }
-	| { id: string; kind: 'upgrade'; from: string; level: number };
-export type ItemKind ='wall' | 'rug' | 'floor';
+	{ id: string; kind: 'place' } | { id: string; kind: 'upgrade'; from: string; level: number };
+
+/** What a branded vinyl looks like: the NGO's colour and logo on the label. */
+export type VinylArt = {
+	id: string;
+	title: string;
+	ngoName: string;
+	color: string;
+	logoUrl: string | null;
+};
+
+/** Item that plays vinyls (tapping it leads to the record player page). */
+export const RECORD_PLAYER_ID = 'record-player';
+/**
+ * Platter of the record player art (centre and radii of its isometric ellipse, canvas px; the
+ * same in every level). A vinyl on the player is drawn here. Update when the art moves.
+ */
+export const PLATTER = { cx: 910, cy: 787.6, rx: 34, ry: 20 };
+export type ItemKind = 'wall' | 'rug' | 'floor';
 export const ITEM_KINDS: { id: ItemKind; label: string }[] = [
 	{ id: 'wall', label: 'Hangs on the wall' },
 	{ id: 'rug', label: 'Lies flat on the floor (rug)' },

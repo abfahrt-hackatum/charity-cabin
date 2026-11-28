@@ -70,6 +70,8 @@ export const user = sqliteTable('user', {
 	/** Stripe customer / subscription (null when payments are mocked or skipped). */
 	stripeCustomerId: text('stripe_customer_id'),
 	stripeSubscriptionId: text('stripe_subscription_id'),
+	/** Vinyl lying on the record player (one the donor owns), or null. */
+	vinylId: text('vinyl_id'),
 	createdAt: createdAt()
 });
 
@@ -178,6 +180,39 @@ export const ownedItem = sqliteTable(
 	(t) => [primaryKey({ columns: [t.userId, t.itemId] })]
 );
 
+/** NGO-branded record for the record player, sold in the vinyl store (not in the shop). */
+export const vinyl = sqliteTable(
+	'vinyl',
+	{
+		id: id(),
+		ngoId: text('ngo_id')
+			.notNull()
+			.references(() => ngo.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		description: text('description').notNull(),
+		price: integer('price').notNull(),
+		active: integer('active', { mode: 'boolean' }).notNull().default(true),
+		sort: integer('sort').notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [index('vinyl_ngo_idx').on(t.ngoId)]
+);
+
+export const ownedVinyl = sqliteTable(
+	'owned_vinyl',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		vinylId: text('vinyl_id')
+			.notNull()
+			.references(() => vinyl.id, { onDelete: 'cascade' }),
+		pricePaid: integer('price_paid').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.vinylId] })]
+);
+
 export const newsPost = sqliteTable(
 	'news_post',
 	{
@@ -201,3 +236,4 @@ export type Ngo = typeof ngo.$inferSelect;
 export type Category = typeof category.$inferSelect;
 export type Item = typeof item.$inferSelect;
 export type NewsPost = typeof newsPost.$inferSelect;
+export type Vinyl = typeof vinyl.$inferSelect;

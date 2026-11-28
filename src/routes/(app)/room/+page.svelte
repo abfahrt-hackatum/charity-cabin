@@ -16,7 +16,8 @@
 	import GlimmerPill from '#lib/components/GlimmerPill.svelte';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import Room from '#lib/components/Room.svelte';
-	import type { RoomFx } from '#lib/cabin/canvas.js';
+	import { RECORD_PLAYER_ID, type RoomFx } from '#lib/cabin/canvas.js';
+	import Vinyl from '#lib/components/Vinyl.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -92,7 +93,13 @@
 		const params = page.url.searchParams;
 		const placed = params.get('placed');
 		const item = placed ? data.layers.find((l) => l.id === placed) : undefined;
-		if (item) {
+		const player = params.has('vinyl')
+			? data.layers.find((l) => l.id === RECORD_PLAYER_ID && l.vinyl)
+			: undefined;
+		if (player?.vinyl) {
+			highlight = player.id;
+			showToast(`${player.vinyl.title} is now spinning on your record player`, 4000);
+		} else if (item) {
 			highlight = item.id;
 			void play({ id: item.id, kind: 'place' });
 			showToast(`${item.name} is now in your cabin`, 4000);
@@ -104,7 +111,7 @@
 				6000
 			);
 		}
-		if (placed || params.has('welcome'))
+		if (placed || params.has('welcome') || params.has('vinyl'))
 			void goto(resolve('/(app)/room'), { state: page.state, shallow: true, replace: true });
 		return () => clearTimeout(toastTimer);
 	});
@@ -236,6 +243,30 @@
 				{/if}
 			{/snippet}
 			{#snippet details()}
+				{#if selected.id === RECORD_PLAYER_ID}
+					<!-- the record player plays vinyls: its own page with the vinyl store and collection -->
+					<a
+						href={resolve('/(app)/record-player')}
+						class="mt-4 flex items-center gap-3 rounded-card bg-tile p-3 transition active:translate-y-[2px]"
+					>
+						<Vinyl
+							vinyl={selected.vinyl ?? null}
+							spinning={!!selected.vinyl}
+							class="h-12 w-12 shrink-0"
+						/>
+						<span class="min-w-0 flex-1">
+							<span class="block font-bold">
+								{selected.vinyl ? selected.vinyl.title : 'No vinyl on the player'}
+							</span>
+							<span class="block text-sm text-mocha">
+								{selected.vinyl
+									? `by ${selected.vinyl.ngoName} · change vinyl`
+									: 'Visit the vinyl store'}
+							</span>
+						</span>
+						<Icon name="next" size={20} class="shrink-0 text-mocha" />
+					</a>
+				{/if}
 				{#if selected.exclusive}
 					<NgoExclusive
 						ngoName={selected.exclusive.ngoName}

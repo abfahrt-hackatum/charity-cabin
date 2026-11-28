@@ -15,7 +15,7 @@ import {
 } from '#lib/domain.js';
 import { db, schema } from './db';
 import type { Item, User } from './db/schema';
-import { itemBox, type Box } from '#lib/cabin/canvas.js';
+import { itemBox, RECORD_PLAYER_ID, type Box, type VinylArt } from '#lib/cabin/canvas.js';
 
 const MAX_MONTHS_PER_SYNC = 240;
 
@@ -83,14 +83,21 @@ export async function getWallet(user: User) {
 		.from(schema.donation)
 		.where(eq(schema.donation.userId, user.id))
 		.groupBy(schema.donation.monthIndex);
-	const [{ spent }] = await db
-		.select({ spent: sum(schema.ownedItem.pricePaid).mapWith(Number) })
-		.from(schema.ownedItem)
-		.where(eq(schema.ownedItem.userId, user.id));
+	const [[{ spentItems }], [{ spentVinyls }]] = await Promise.all([
+		db
+			.select({ spentItems: sum(schema.ownedItem.pricePaid).mapWith(Number) })
+			.from(schema.ownedItem)
+			.where(eq(schema.ownedItem.userId, user.id)),
+		db
+			.select({ spentVinyls: sum(schema.ownedVinyl.pricePaid).mapWith(Number) })
+			.from(schema.ownedVinyl)
+			.where(eq(schema.ownedVinyl.userId, user.id))
+	]);
+	const spent = (spentItems ?? 0) + (spentVinyls ?? 0);
 	// monthly payouts plus the one-time welcome gift
 	const earned =
 		(c ? earnedTokens(new Map(byMonth.map((r) => [r.month, r.cents])), c) : 0) + user.signupBonus;
-	return { earned, ...wallet({ earned, collected: user.tokensCollected, spent: spent ?? 0 }) };
+	return { earned, ...wallet({ earned, collected: user.tokensCollected, spent }) };
 }
 
 /**
@@ -171,6 +178,8 @@ export type RoomLayer = {
 	upgrade?: UpgradeState;
 	/** For NGO loyalty items: where it comes from and what unlocked it. */
 	exclusive?: NgoExclusiveInfo;
+	/** For the record player: the vinyl on it (null = empty platter). */
+	vinyl?: VinylArt | null;
 };
 
 export type NgoExclusiveInfo = {
@@ -203,7 +212,7 @@ export async function getCatalogLayers(): Promise<RoomLayer[]> {
 
 /** Everything the donor owns, drawn in the room (sorted by the Room component). */
 export async function getRoomLayers(user: User): Promise<RoomLayer[]> {
-	const owned = await getOwnedItems(user.id);
+	const [owned, onPlayer] = await Promise.all([getOwnedItems(user.id), vinylOnPlayer(user)]);
 	const now = virtualNow(user.timeOffsetDays);
 	const ngoIds = [...new Set(owned.map((o) => o.item.ngoId).filter((x): x is string => !!x))];
 	const ngos = ngoIds.length
@@ -230,6 +239,7 @@ export async function getRoomLayers(user: User): Promise<RoomLayer[]> {
 		.map(({ o, exclusive }) => ({
 			...toLayer(o.item),
 			exclusive,
+			...(o.item.id === RECORD_PLAYER_ID ? { vinyl: onPlayer } : {}),
 			url: layerUrlFor(o.item, o.level),
 			upgrade: upgradeState(
 				{
@@ -300,4 +310,67 @@ export type CatalogItem = Awaited<ReturnType<typeof getCatalog>>[number];
 /** The donor's current shop offers (see pickOffers). */
 export async function getOffers(user: User) {
 	return pickOffers(await getCatalog(user), user.id);
+}
+
+/** Vinyls with their NGO's branding, as shown on labels. */
+function vinylsWithNgo() {
+	return db
+		.select({
+			id: schema.vinyl.id,
+			title: schema.vinyl.title,
+			description: schema.vinyl.description,
+			price: schema.vinyl.price,
+			ngoId: schema.vinyl.ngoId,
+			ngoName: schema.ngo.shortName,
+			color: schema.ngo.color,
+			logoUrl: schema.ngo.logoUrl
+		})
+		.from(schema.vinyl)
+		.innerJoin(schema.ngo, eq(schema.vinyl.ngoId, schema.ngo.id));
+}
+
+export type VinylEntry = Awaited<ReturnType<typeof vinylsWithNgo>>[number];
+
+/** The vinyl lying on the donor's record player (only one they own). */
+export async function vinylOnPlayer(user: User): Promise<VinylArt | null> {
+	if (!user.vinylId) return null;
+	const [v] = await vinylsWithNgo().where(
+		and(
+			eq(schema.vinyl.id, user.vinylId),
+			sql`exists (select 1 from ${schema.ownedVinyl} where ${schema.ownedVinyl.userId} = ${user.id} and ${schema.ownedVinyl.vinylId} = ${schema.vinyl.id})`
+		)
+	);
+	return v
+		? { id: v.id, title: v.title, ngoName: v.ngoName, color: v.color, logoUrl: v.logoUrl }
+		: null;
+}
+
+/**
+ * Vinyl store and collection: the store offers vinyls of the NGOs the donor supports right now
+ * (biggest share first) that they don't own yet; the collection keeps everything they bought.
+ */
+export async function getVinylShelf(user: User) {
+	const [all, owned, allocs] = await Promise.all([
+		vinylsWithNgo()
+			.where(eq(schema.vinyl.active, true))
+			.orderBy(asc(schema.vinyl.sort), asc(schema.vinyl.title)),
+		db
+			.select({ vinylId: schema.ownedVinyl.vinylId, createdAt: schema.ownedVinyl.createdAt })
+			.from(schema.ownedVinyl)
+			.where(eq(schema.ownedVinyl.userId, user.id)),
+		getAllocations(user.id)
+	]);
+	const ownedAt = new Map(owned.map((o) => [o.vinylId, o.createdAt.getTime()]));
+	const share = new Map(allocs.filter((a) => a.percent > 0).map((a) => [a.ngoId, a.percent]));
+	const store = all
+		.filter((v) => !ownedAt.has(v.id) && share.has(v.ngoId))
+		.sort((a, b) => share.get(b.ngoId)! - share.get(a.ngoId)!);
+	// inactive vinyls stay in the collection of those who bought them
+	const collection = (
+		await (owned.length
+			? vinylsWithNgo().where(inArray(schema.vinyl.id, [...ownedAt.keys()]))
+			: Promise.resolve([] as VinylEntry[]))
+	).sort((a, b) => ownedAt.get(b.id)! - ownedAt.get(a.id)!);
+	const onPlayer = collection.some((v) => v.id === user.vinylId) ? user.vinylId : null;
+	return { store, collection, onPlayer };
 }

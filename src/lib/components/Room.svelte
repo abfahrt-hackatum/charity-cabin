@@ -4,6 +4,7 @@
 		MASCOT_BOX,
 		MASCOT_URL,
 		MASCOT_Z,
+		PLATTER,
 		ROOM_BASE_URL,
 		ROOM_BOX,
 		boxStyle,
@@ -13,6 +14,7 @@
 	} from '#lib/cabin/canvas.js';
 	import Glimmer from './Glimmer.svelte';
 	import UpgradeBadge from './UpgradeBadge.svelte';
+	import Vinyl from './Vinyl.svelte';
 	import ZoomPan from './ZoomPan.svelte';
 
 	let {
@@ -102,7 +104,15 @@
 	const stack = $derived(
 		[
 			...layers.map((l) => ({ ...l, mascot: false })),
-			{ id: '__mascot', url: MASCOT_URL, name: 'Mochi', z: MASCOT_Z, box: MASCOT_BOX, mascot: true }
+			{
+				id: '__mascot',
+				url: MASCOT_URL,
+				name: 'Mochi',
+				z: MASCOT_Z,
+				box: MASCOT_BOX,
+				mascot: true,
+				vinyl: null
+			}
 		].sort((a, b) => a.z - b.z)
 	);
 	const highlighted = $derived(layers.find((l) => l.id === highlight) ?? null);
@@ -141,6 +151,19 @@
 					style:transform-origin={footOf(layer.box)}
 					style:--fx-delay="{FX_DELAY}ms"
 				/>
+			{/if}
+			{#if layer.vinyl}
+				<!-- the vinyl lies on the record player's platter: a disc squashed into its ellipse -->
+				<div
+					class="pointer-events-none absolute"
+					style:left="{((PLATTER.cx - PLATTER.rx) / CANVAS) * 100}%"
+					style:top="{((PLATTER.cy - PLATTER.rx) / CANVAS) * 100}%"
+					style:width="{((2 * PLATTER.rx) / CANVAS) * 100}%"
+					style:height="{((2 * PLATTER.rx) / CANVAS) * 100}%"
+					style:transform="scaleY({PLATTER.ry / PLATTER.rx})"
+				>
+					<Vinyl vinyl={layer.vinyl} spinning class="h-full w-full" />
+				</div>
 			{/if}
 		{/each}
 		{#if outline}
