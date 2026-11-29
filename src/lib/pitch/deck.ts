@@ -31,6 +31,8 @@ export type Slide = {
 		 * static/pitch/). It starts from the beginning each time the slide is shown.
 		 */
 		video?: string;
+		/** Play the video again and again (end.mp4 already runs forward, then backward). */
+		loop?: boolean;
 	};
 	notes: string[];
 };
@@ -120,7 +122,7 @@ export const SLIDES: Slide[] = [
 		title: 'Thank you',
 		seconds: 10,
 		steps: 0,
-		phone: { spot: 'hero', target: { who: 'maxed', to: '/room' } },
+		phone: { spot: 'hero', video: '/pitch/end.mp4', loop: true },
 		notes: [
 			'Charity Cabin: steady income for NGOs, a cozy ritual for donors.',
 			'Build your cabin today. Thank you!'

@@ -425,6 +425,7 @@
 			spot={current.phone.spot}
 			interlude={phoneInterlude}
 			video={current.phone.video}
+			loop={current.phone.loop}
 			{restart}
 			disabled={!data.demo}
 			onframe={onFrame}

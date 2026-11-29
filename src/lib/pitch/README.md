@@ -6,12 +6,13 @@ picks up app changes automatically.
 - `deck.ts`: outline (order, timing, speaker notes, which page the phone shows per slide).
 - `slides/`: one component per slide. `LiveSteps` is the text next to the live phone; its items
   highlight to follow the page / onboarding step the phone is on.
-- **Huawei branch:** slides 1 to 3 and the last slide are unchanged (live app on the phone).
-  The three demo slides play screen recordings on the phone instead:
-  `static/pitch/{onboarding,later,impact}.mp4` (set in `deck.ts`, `phone.video`). Their size
+- **Huawei branch:** slides 1 to 3 are unchanged (live app on the phone).
+  The demo slides and the last slide play screen recordings on the phone instead:
+  `static/pitch/{onboarding,later,impact,end}.mp4` (set in `deck.ts`, `phone.video`). Their size
   is `VIDEO_W` × `VIDEO_H` in `deck.ts` (868 × 1920 now). A video starts when its slide is shown,
   plays once and stays on its last frame; **R** plays it again. A missing file shows "Video
-  missing" on the phone. The text next to the phone is a short static list. The last slide has no
+  missing" on the phone. `end.mp4` is the first 24 s of the recording followed by the same
+  part reversed, and loops (`phone.loop`), so it plays forward and backward without a jump. The text next to the phone is a short static list. The last slide has no
   QR code (this version is not published on charity-cabin.org).
 - `Phone.svelte`: phone frame with an iframe of the app. `/pitch/as?who=…` resets a demo persona
   and signs the phone in as it, so each part of the pitch always starts from the same state:

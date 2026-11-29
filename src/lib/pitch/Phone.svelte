@@ -22,6 +22,7 @@
 		disabled = false,
 		video,
 		restart = 0,
+		loop = false,
 		onframe
 	}: {
 		src: string | null;
@@ -29,6 +30,8 @@
 		video?: string;
 		/** Changing it plays the video again from the start. */
 		restart?: number;
+		/** Play the video again and again instead of stopping on its last frame. */
+		loop?: boolean;
 		spot: PhoneSpot;
 		interlude?: string | null;
 		/** Live demo not available (payments not skippable): show a note instead. */
@@ -165,6 +168,7 @@
 					class="video"
 					src={video}
 					muted
+					{loop}
 					playsinline
 					preload="auto"
 					onloadeddata={videoReady}
