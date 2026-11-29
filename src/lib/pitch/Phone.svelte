@@ -5,11 +5,12 @@
 	loads it shows a cream loading screen, or the `interlude` text (e.g. "4 months later") for at
 	least INTERLUDE_MS so the time jump reads as a moment: a calendar tears off one page per month
 	(its leading number) until it shows this month. A video waits under the same cover and starts
-	once it lifts; it plays once and stays on its last frame. It lies over the iframe, so the live
+	once it lifts; it plays once and stays on its last frame, and a small tick appears at the
+	phone's bottom right. It lies over the iframe, so the live
 	app keeps its state for the slides that still show it.
 -->
 <script lang="ts">
-	import { cubicOut } from 'svelte/easing';
+	import { backOut, cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -73,6 +74,8 @@
 	let videoEl = $state<HTMLVideoElement>();
 	let videoLoading = $state(false);
 	let videoMissing = $state(false);
+	/** The video has played to its end (a small tick next to the phone tells the presenter). */
+	let videoEnded = $state(false);
 	let videoUntil = 0;
 	let videoTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -81,6 +84,7 @@
 		if (!video) return;
 		videoLoading = true;
 		videoMissing = false;
+		videoEnded = false;
 		showInterlude = !!interlude;
 		videoUntil =
 			Date.now() +
@@ -129,6 +133,17 @@
 		};
 	}
 
+	/** The ended tick pops in (only fades with prefers-reduced-motion). */
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	function pop(_node?: Element) {
+		return {
+			duration: prefersReducedMotion.current ? 150 : 400,
+			easing: backOut,
+			css: (t: number) =>
+				prefersReducedMotion.current ? `opacity: ${t}` : `opacity: ${t}; transform: scale(${t})`
+		};
+	}
+
 	function loaded() {
 		if (!frame) return;
 		onframe?.(frame);
@@ -172,6 +187,7 @@
 					playsinline
 					preload="auto"
 					onloadeddata={videoReady}
+					onended={() => (videoEnded = true)}
 					onerror={() => (videoMissing = true)}
 				></video>
 			{/key}
@@ -207,6 +223,11 @@
 			</div>
 		{/if}
 	</div>
+	{#if video && videoEnded}
+		<span class="ended" role="img" aria-label="Video ended" in:pop>
+			<Icon name="check" size={22} stroke={3} />
+		</span>
+	{/if}
 </div>
 
 <style>
@@ -242,6 +263,19 @@
 		border-radius: 48px;
 		background: var(--color-cream);
 		transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	/* outside the screen, beside the phone's bottom right corner: never covers the app */
+	.ended {
+		position: absolute;
+		right: -52px;
+		bottom: 16px;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		background: var(--color-sage);
+		color: white;
 	}
 	.video {
 		position: absolute;
