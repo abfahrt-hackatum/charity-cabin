@@ -1,7 +1,8 @@
 <!--
 	Pitch deck. Everything is laid out on a fixed 1920 × 1080 stage that is scaled to fit any
 	screen (letterboxed), so projectors, odd resolutions, browser zoom and screen sharing all show
-	the same picture. The phone is a live iframe of the app. Keys: → / PageDown / Space next,
+	the same picture. The phone is a live iframe of the app on the first slide and plays screen
+	recordings (static/pitch/) on the demo slides. Keys: → / PageDown / Space next,
 	← / PageUp back, F fullscreen, S speaker view, B or . blank screen, R reload phone.
 -->
 <script lang="ts">
@@ -139,7 +140,8 @@
 				break;
 			case 'r':
 			case 'R':
-				syncPhone(true);
+				if (current.phone.video) restart++;
+				else syncPhone(true);
 				break;
 			default:
 				handled = false;
@@ -150,6 +152,12 @@
 	// ---- live phone ----
 	let phoneSrc = $state<string | null>(null);
 	let interlude = $state<string | null>(null);
+	/** Bumped to play the current video again from the start (R). */
+	let restart = $state(0);
+	/** Videos show their time jump only when we move forward onto the slide. */
+	const phoneInterlude = $derived(
+		current.phone.video ? (dir === 1 ? (current.phone.interlude ?? null) : null) : interlude
+	);
 	let phone = $state<PhoneContext>({
 		path: null,
 		onboardingStep: null,
@@ -303,8 +311,10 @@
 			const cmd = e.data;
 			if (cmd.type === 'go') go(cmd.delta);
 			else if (cmd.type === 'goto') goto(cmd.slide);
-			else if (cmd.type === 'reload-phone') syncPhone(true);
-			else if (cmd.type === 'reset-timer') startedAt = Date.now();
+			else if (cmd.type === 'reload-phone') {
+				if (current.phone.video) restart++;
+				else syncPhone(true);
+			} else if (cmd.type === 'reset-timer') startedAt = Date.now();
 			else if (cmd.type === 'hello') broadcast();
 		};
 
@@ -386,52 +396,23 @@
 					<Solution ngos={data.ngos} causeCount={data.causeCount} />
 				{:else if current.id === 'onboarding'}
 					<LiveSteps
-						{phone}
-						kicker="Live demo"
+						kicker="Demo"
 						headline="Start giving in a minute"
-						items={[
-							{ title: 'Pick the causes you care about', match: { path: '/onboarding', step: 0 } },
-							{ title: 'Get matched with real NGOs', match: { path: '/onboarding', step: 1 } },
-							{
-								title: 'Split your donation between them',
-								match: { path: '/onboarding', step: 2 }
-							},
-							{ title: 'Choose a monthly amount and pay', match: { path: '/onboarding', step: 3 } },
-							{ title: 'Move into your cabin with a welcome gift', match: { path: '/room' } }
-						]}
+						items={['Pick your causes', 'Meet real NGOs', 'Split your gift', 'Choose an amount']}
+						footer="Then move in with a welcome gift."
 					/>
 				{:else if current.id === 'later'}
 					<LiveSteps
-						{phone}
-						kicker="Live demo, 4 months later"
+						kicker="4 months later"
 						headline="Your giving builds your cabin"
-						items={[
-							{ title: 'Collect your daily Glimmers', match: { path: '/room' } },
-							{
-								title: 'Spend them to upgrade the bed',
-								match: { path: '/room', sheet: ': upgrade' }
-							},
-							{
-								title: 'Unlock NGO exclusives by staying loyal',
-								match: { path: '/shop' }
-							}
-						]}
-						footer="The longer you give, the cozier your cabin gets."
+						items={['Collect daily Glimmers', 'Upgrade your furniture', 'Unlock NGO exclusives']}
 					/>
 				{:else if current.id === 'impact'}
 					<LiveSteps
-						{phone}
-						kicker="Live demo"
+						kicker="Demo"
 						headline="Real impact, made visible"
-						items={[
-							{ title: 'How much you gave to each NGO', match: { path: '/impact' } },
-							{
-								title: 'What your money made happen',
-								match: { path: '/impact', section: 'What your donation does' }
-							},
-							{ title: 'News straight from the NGOs', match: { path: '/impact', section: 'News' } }
-						]}
-						footer="More than a game: real results."
+						items={['Your gift per NGO', 'What it made happen', 'News from your NGOs']}
+						footer="More than a game."
 					/>
 				{:else if current.id === 'end'}
 					<End />
@@ -442,7 +423,9 @@
 		<Phone
 			src={phoneSrc}
 			spot={current.phone.spot}
-			{interlude}
+			interlude={phoneInterlude}
+			video={current.phone.video}
+			{restart}
 			disabled={!data.demo}
 			onframe={onFrame}
 		/>

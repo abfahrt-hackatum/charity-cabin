@@ -1,25 +1,34 @@
 <!--
-	The live phone: a real iframe of the app in a phone frame, positioned on the 1920 × 1080 stage.
+	The phone: a real iframe of the app (or a screen recording, `video`) in a phone frame,
+	positioned on the 1920 × 1080 stage.
 	It glides between spots ('hero' right, 'left', 'hidden' below the stage). While a new page
 	loads it shows a cream loading screen, or the `interlude` text (e.g. "4 months later") for at
 	least INTERLUDE_MS so the time jump reads as a moment: a calendar tears off one page per month
-	(its leading number) until it shows this month.
+	(its leading number) until it shows this month. A video waits under the same cover and starts
+	once it lifts; it plays once and stays on its last frame. It lies over the iframe, so the live
+	app keeps its state for the slides that still show it.
 -->
 <script lang="ts">
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Glimmer from '#lib/components/Glimmer.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import type { PhoneSpot } from './deck';
+	import { VIDEO_H, VIDEO_W, type PhoneSpot } from './deck';
 
 	let {
 		src,
 		spot,
 		interlude = null,
 		disabled = false,
+		video,
+		restart = 0,
 		onframe
 	}: {
 		src: string | null;
+		/** Screen recording shown instead of the live app. */
+		video?: string;
+		/** Changing it plays the video again from the start. */
+		restart?: number;
 		spot: PhoneSpot;
 		interlude?: string | null;
 		/** Live demo not available (payments not skippable): show a note instead. */
@@ -36,6 +45,8 @@
 	/** Each month page of the interlude calendar flips this long after the previous one. */
 	const PAGE_MS = 320;
 	const INTERLUDE_MS = 2300;
+	/** A video starts once the phone has (nearly) glided into its spot. */
+	const VIDEO_DELAY_MS = 500;
 
 	let frame = $state<HTMLIFrameElement>();
 	let loading = $state(true);
@@ -54,6 +65,39 @@
 		// never hide the app for long, even when its load event does not come
 		hideTimer = setTimeout(() => (loading = false), Math.max(0, minUntil - Date.now()) + 5000);
 	});
+
+	// ---- video ----
+	let videoEl = $state<HTMLVideoElement>();
+	let videoLoading = $state(false);
+	let videoMissing = $state(false);
+	let videoUntil = 0;
+	let videoTimer: ReturnType<typeof setTimeout> | undefined;
+
+	$effect(() => {
+		void restart;
+		if (!video) return;
+		videoLoading = true;
+		videoMissing = false;
+		showInterlude = !!interlude;
+		videoUntil =
+			Date.now() +
+			(interlude ? (prefersReducedMotion.current ? 900 : INTERLUDE_MS) : VIDEO_DELAY_MS);
+		return () => clearTimeout(videoTimer);
+	});
+
+	function videoReady() {
+		clearTimeout(videoTimer);
+		videoTimer = setTimeout(
+			() => {
+				videoLoading = false;
+				void videoEl?.play().catch(() => {});
+			},
+			Math.max(0, videoUntil - Date.now())
+		);
+	}
+
+	const screenW = $derived(video ? (VIEW_H * ZOOM * VIDEO_W) / VIDEO_H : VIEW_W * ZOOM);
+	const covered = $derived(video ? videoLoading : !disabled && loading);
 
 	/** Month names from "N months ago" up to this month, for the calendar pages. */
 	const months = $derived.by(() => {
@@ -95,8 +139,8 @@
 </script>
 
 <div class="phone spot-{spot}" aria-hidden={spot === 'hidden'}>
-	<div class="screen" style:width="{VIEW_W * ZOOM}px" style:height="{VIEW_H * ZOOM}px">
-		{#if disabled}
+	<div class="screen" style:width="{screenW}px" style:height="{VIEW_H * ZOOM}px">
+		{#if disabled && !video}
 			<div class="cover">
 				<Icon name="lock" size={56} />
 				<p class="font-heading text-3xl">Live demo is off here</p>
@@ -114,7 +158,28 @@
 				onload={loaded}
 			></iframe>
 		{/if}
-		{#if !disabled && loading}
+		{#if video}
+			{#key `${video}:${restart}`}
+				<video
+					bind:this={videoEl}
+					class="video"
+					src={video}
+					muted
+					playsinline
+					preload="auto"
+					onloadeddata={videoReady}
+					onerror={() => (videoMissing = true)}
+				></video>
+			{/key}
+			{#if videoMissing}
+				<div class="cover">
+					<Icon name="lock" size={56} />
+					<p class="font-heading text-3xl">Video missing</p>
+					<p class="text-xl text-mocha">Add static{video}</p>
+				</div>
+			{/if}
+		{/if}
+		{#if covered && !videoMissing}
 			<div class="cover" class:interlude={showInterlude} out:reveal>
 				{#if showInterlude}
 					<div class="calendar" aria-hidden="true">
@@ -171,6 +236,15 @@
 		position: relative;
 		overflow: hidden;
 		border-radius: 48px;
+		background: var(--color-cream);
+		transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.video {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 		background: var(--color-cream);
 	}
 	iframe {
@@ -245,6 +319,9 @@
 	@media (prefers-reduced-motion: reduce) {
 		.phone {
 			transition: opacity 300ms ease;
+		}
+		.screen {
+			transition: none;
 		}
 		.title {
 			animation: none;

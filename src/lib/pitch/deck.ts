@@ -26,6 +26,11 @@ export type Slide = {
 		spot: PhoneSpot;
 		target?: PhoneTarget;
 		/** shown on the phone while it switches */ interlude?: string;
+		/**
+		 * A screen recording to play on the phone instead of the live app (a file in
+		 * static/pitch/). It starts from the beginning each time the slide is shown.
+		 */
+		video?: string;
 	};
 	notes: string[];
 };
@@ -73,12 +78,12 @@ export const SLIDES: Slide[] = [
 		title: 'Live: start giving',
 		seconds: 45,
 		steps: 0,
-		phone: { spot: 'left', target: { who: 'fresh', to: '/onboarding' } },
+		phone: { spot: 'left', video: '/pitch/onboarding.mp4' },
 		notes: [
 			'Let me show you. I pick the causes I care about …',
 			'… the app suggests real NGOs, I split my donation between them …',
-			'… choose how much per month and pay with Stripe: a real monthly subscription. For the demo the test card is already filled in, so it takes one tap.',
-			'My cabin is empty, but there is a welcome gift: tap Collect.'
+			'… choose how much per month and pay with Stripe: a real monthly subscription.',
+			'My cabin is empty, but there is a welcome gift to collect.'
 		]
 	},
 	{
@@ -88,14 +93,14 @@ export const SLIDES: Slide[] = [
 		steps: 0,
 		phone: {
 			spot: 'left',
-			target: { who: 'demo', to: '/room' },
+			video: '/pitch/later.mp4',
 			interlude: '4 months later'
 		},
 		notes: [
 			'Fast forward four months of giving. The longer you give, the cozier your cabin gets.',
 			'Every day new Glimmers drip in: collect them.',
-			'[tap the plus on the bed] Spend them on upgrades: the bed gets cozier.',
-			'[tap the WWF callout at the shop] Stay loyal and NGOs unlock exclusive items: after five months, WWF just unlocked this jungle plant. Buy it, and it shows up right in the room.'
+			'Spend them on upgrades: the bed gets cozier.',
+			'Stay loyal and NGOs unlock exclusive items: after five months, WWF just unlocked this jungle plant. Buy it, and it shows up right in the room.'
 		]
 	},
 	{
@@ -103,11 +108,11 @@ export const SLIDES: Slide[] = [
 		title: 'Live: impact',
 		seconds: 23,
 		steps: 0,
-		phone: { spot: 'left', target: { who: 'demo', to: '/impact' } },
+		phone: { spot: 'left', video: '/pitch/impact.mp4' },
 		notes: [
 			'But this is more than a game. Here is my own impact: what I gave, in total and per NGO.',
-			'[scroll] And what it made happen, like new stem cell donors registered, based on the NGOs’ own figures.',
-			'[scroll] And news straight from the NGOs I support.'
+			'And what it made happen, like new stem cell donors registered, based on the NGOs’ own figures.',
+			'And news straight from the NGOs I support.'
 		]
 	},
 	{
@@ -134,17 +139,11 @@ export type PhoneContext = {
 };
 
 /**
- * A page (path prefix) of the app, optionally an onboarding step, a section heading on it or an
- * open bottom sheet whose label ends with `sheet`.
+ * Screen recordings on the phone (static/pitch/*.mp4): their size in pixels. The phone screen
+ * takes this aspect ratio; the video fills it (object-fit: cover).
  */
-export type PhoneMatch = { path: string; step?: number; section?: string; sheet?: string };
-
-/** A line of text next to the phone. */
-export type LiveItem = {
-	title: string;
-	/** Highlight while the phone shows this (or one of these). */
-	match?: PhoneMatch | PhoneMatch[];
-};
+export const VIDEO_W = 868;
+export const VIDEO_H = 1920;
 
 export const targetKey = (t: PhoneTarget) => `${t.who}:${t.to}`;
 
